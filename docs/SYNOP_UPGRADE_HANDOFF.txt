@@ -54,7 +54,7 @@ TUJUAN FILE INI
 ================================================================================
 1. STATUS SAAT INI (PERBARUI SETIAP SESI)
 ================================================================================
-  Revisi catatan      : 42
+  Revisi catatan      : 44
   Terakhir diperbarui : 2026-11-26
   Tahap selesai       : A0, F0.1-F0.5, F1.1-F1.9 (lulus dry-run di web asli),
                         F3.4 (rev 18: 24 dari 24 sandi 14 Nov 2026 sesuai, 0 bermasalah),
@@ -2303,6 +2303,24 @@ FASE 4 - DASHBOARD, DISTRIBUSI, STABILISASI
                jadi tampak benar; di monitor besar teks lain membesar sedangkan tombol tidak. (Kesalahan ini sudah ada sejak rev 38 dalam px; rev 39 baru memunculkannya.)
                Perbaikan: 'font:W S inherit' -> 'font-weight:W;font-size:S' dan aturan baru 'input,select,textarea,.in{font-family:inherit}' (button sudah punya). Semua ukuran tetap rem sehingga
                ikut skala otomatis + tombol -/+. Hanya panel/index.html yang berubah. CATATAN revisi berikutnya: JANGAN menulis 'font:... inherit'; pakai font-size/font-weight terpisah.
+  [2026-11-26] Rev 43 - panel/index.html: hitung mundur bot 'tertahan lalu melompat' (5 -> lama -> 4 -> 3 dan 2 hampir bersamaan). AKAR (dua, keduanya dari rev 40): (a) angka diperbarui oleh
+               setInterval 1000 ms yang fasenya tidak sejajar dengan detik target, sehingga jitter timer di dekat batas pembulatan menahan satu angka lalu mengejar; (b) tiap polling (3 dtk)
+               waktu target disinkron ulang dengan mengambil nilai terkecil, sedangkan bacaan log bisa basi 0-1 dtk -> target maju-mundur hingga 1 dtk -> angka melompat.
+               Perbaikan: pengatur waktu tunggal (setTimeout) yang menembak tepat di batas detik target (hmJadwal); target hanya disinkron ulang bila selisihnya >2,5 dtk (slot baru / Excel berubah),
+               bacaan log yang kecil-kecil beda diabaikan. Hanya panel/index.html yang berubah.
+  [2026-11-26] Rev 44 - V7SATU.py: kegagalan 'Jenis Awan Rendah' (log 17:59 UTC 11:00; selalu di langkah ini) dianalisis. BUKTI pada log+snapshot: (1) di percobaan 1 langkah 'Cuaca, visibilitas, tutupan total'
+               memakan 66,9 dtk (normal 7,5) dan 'Awan rendah' 272 dtk (normal 2,5) -> total sekitar 5,5 menit, kelipatan ~60 dtk; sesudah itu langkah yang sama kembali 1,8 dtk; percobaan 2 (halaman
+               dimuat ulang) 14 dtk total tanpa masalah; (2) screenshot memperlihatkan SEMUA menu dropdown lama (jam, observer, ww, w1, w2, CL, NCL) masih tergambar terbuka padahal DOM di HTML snapshot
+               menyatakan semuanya display:none -> mesin gambar/timer Chrome terhenti, bukan elemen web yang salah. Pola ini = halaman TERSEMBUNYI (jendela diminimalkan / tab lain aktif): Chrome membatasi
+               timer halaman tersembunyi hingga 1x per MENIT (IntensiveWakeUpThrottling, berlaku sesudah tersembunyi >5 menit). Flag rev 29 (CalculateNativeWinOcclusion dsb.) hanya menangani jendela yang
+               TERTUTUP jendela lain, bukan yang diminimalkan. Setiap klik/menunggu 3-5 dtk (verifikasi opsi, buka menu) lewat batas -> TimeoutException di langkah pertama yang bergantung timer web (Jenis).
+               Kemungkinan jendela bot kembali normal begitu pengguna menyentuh Chrome (sekitar 18:04). KESIMPULAN: sama seperti hipotesis pengguna soal jendela, tetapi yang mengena langkah ISI, bukan hanya tanggal.
+               Perbaikan: (a) flag IntensiveWakeUpThrottling ikut dimatikan (di bawah chrome.anti_throttle); (b) pastikan_jendela_tampak(): bila document.visibilityState != 'visible', jendela dipulihkan
+               (Browser.setWindowBounds normal->maximized + Page.bringToFront; hanya bila tersembunyi, jadi tidak merebut fokus bila jendela sudah tampak) dipanggil pada pemeriksaan -180 dtk dan tepat sebelum
+               'Eksekusi dimulai'; (c) config chrome.pulihkan_jendela: false mematikan (b). Tidak menyentuh logika pemilihan dropdown. BELUM teruji di Chrome asli.
+               Uji: minimalkan Chrome bot saat menunggu; di log harus muncul 'Jendela Chrome tersembunyi ... dipulihkan' lalu pengisian 8-14 dtk. Bila kegagalan masih terjadi dengan jendela tampak, kirim
+               baris '📶 Latensi' + snapshot; langkah berikut: tunggu popup lama tertutup + cek elementFromPoint sebelum klik Jenis.
+               Berikutnya: build_exe.bat ulang (V7SATU ada di SynopWorker.exe).
 
 ################################################################################
 #  AKHIR FILE - SYNOP-UPGRADE-HANDOFF  (revisi tertera di bagian 1)            #

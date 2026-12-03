@@ -170,10 +170,13 @@ function menu(){$('menu').innerHTML=MENU.map(m=>`<button class="nv ${m[0]==hal?'
 function pergi(h){hal=h;localStorage.hal=h;lbTutup();menu();$('mn').scrollTop=0;render(true)}
 async function muat(){const r=await api('/api/ringkas?sejak='+(parseFloat(localStorage.snapSeen)||0));if(!r||!r.proses)return;const nb=!R||R.snap_gagal!==r.snap_gagal;R=r;hmSinkron();$('stasiun').innerHTML=`${esc(R.stasiun)}<br>${R.rev}`;
  put('tg',`<span class="pl ${R.telegram?'ok live':'of'}">Telegram ${R.telegram?'aktif':'belum diatur'}</span>`);   /* ditulis hanya bila berubah; hanya titiknya yang berdenyut */if(nb)menu();render(false)}
-setInterval(()=>{if(R)$('utc').textContent='UTC '+new Date().toISOString().substr(11,8);hmTik()},1000);
+setInterval(()=>{if(R)$('utc').textContent='UTC '+new Date().toISOString().substr(11,8)},1000);
 /* hitung mundur bot: server hanya dibaca tiap 3 dtk, jadi detik dihitung di sini (tanpa beban tambahan ke server) */
-let HM={t:0,raw:null};
-function hmSinkron(){const p=R.proses.bot;if(p.hm==null){HM={t:0,raw:null};return}if(p.hm===HM.raw)return;const t=Date.now()+p.hm*1000;HM={t:HM.t&&Math.abs(t-HM.t)<2500?Math.min(t,HM.t):t,raw:p.hm};hmTik()}
+/* rev43: target dihitung sekali; angka berganti tepat di batas detik target (bukan setInterval 1000 ms yang fasenya acak) */
+let HM={t:0,raw:null,h:0};
+function hmSinkron(){const p=R.proses.bot;if(p.hm==null){clearTimeout(HM.h);HM={t:0,raw:null,h:0};return}
+ if(p.hm!==HM.raw){HM.raw=p.hm;const t=Date.now()+p.hm*1000+500;if(!HM.t||Math.abs(t-HM.t)>2500){HM.t=t;hmJadwal()}}hmTik()}
+function hmJadwal(){clearTimeout(HM.h);if(!HM.t||HM.t-Date.now()<=0)return;HM.h=setTimeout(()=>{hmTik();hmJadwal()},((HM.t-Date.now())%1000+1000)%1000+5)}
 function hmTik(){const p=R&&R.proses&&R.proses.bot;if(!p||p.hm==null||!HM.t)return;const s=Math.max(0,Math.ceil((HM.t-Date.now())/1000)),d='Eksekusi berikutnya dalam '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
  p.detail=DET.bot=d;document.querySelectorAll('[data-det=bot],#bsd').forEach(e=>{if(e.textContent!==d)e.textContent=d})}
 const J={beranda:['Beranda','Kontrol semua komponen dari satu tempat. Semua berjalan lokal di PC ini.','home'],bot:['Bot Pengirim','Mengisi & mengirim data SYNOP ke BMKG Satu tiap jam dari data form web.','bot'],

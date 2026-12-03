@@ -93,7 +93,7 @@ def _terapkan_opsi_anti_popup(opts, pakai_profil=True):
     # [rev 29] Windows menurunkan prioritas render/timer jendela yang tertutup jendela lain (mis. saat bot jalan di belakang VS Code):
     # halaman Vue/Ant Design jadi lambat merespons, tiap kolom 1-3 dtk. Flag di bawah mematikan penurunan itu (chrome.anti_throttle).
     anti = bool((CFG.get("chrome", {}) or {}).get("anti_throttle", True))
-    fitur = "PasswordLeakDetection,PasswordCheck" + (",CalculateNativeWinOcclusion" if anti else "")
+    fitur = "PasswordLeakDetection,PasswordCheck" + (",CalculateNativeWinOcclusion,IntensiveWakeUpThrottling" if anti else "")   # [rev 44] + IntensiveWakeUpThrottling
     opts.add_argument(f"--disable-features={fitur}")
     if anti:
         opts.add_argument("--disable-background-timer-throttling")
@@ -2243,6 +2243,45 @@ def memilih_tanggal(driver, utc_date=None, percobaan=3):
     return False
 
 
+def pastikan_jendela_tampak(drv=None, konteks=""):
+    """[rev 44] Halaman Chrome yang TERSEMBUNYI (jendela diminimalkan / tab lain aktif) dibatasi Chrome: timer web hanya jalan ~1x per menit,
+    sehingga pengisian melambat ekstrem (66 dtk, 272 dtk) dan klik/menunggu 3-5 dtk gagal (Jenis Awan Rendah). Bila tersembunyi, jendela dipulihkan.
+    Tidak melakukan apa pun bila halaman sudah tampak (tidak merebut fokus). Tak pernah melempar galat. config: chrome.pulihkan_jendela."""
+    drv = drv or driver
+    if not bool((CFG.get("chrome", {}) or {}).get("pulihkan_jendela", True)):
+        return True
+    try:
+        if drv.execute_script("return document.visibilityState") == "visible":
+            return True
+    except Exception:
+        return True   # tak terbaca: biarkan alur normal/pemulihan sesi menanganinya
+    print(f"\n⚠️ Jendela Chrome tersembunyi/diminimalkan{(' (' + konteks + ')') if konteks else ''}; ditampilkan kembali agar halaman tidak diperlambat Chrome")
+    try:
+        wid = drv.execute_cdp_cmd("Browser.getWindowForTarget", {})["windowId"]
+        drv.execute_cdp_cmd("Browser.setWindowBounds", {"windowId": wid, "bounds": {"windowState": "normal"}})
+        drv.execute_cdp_cmd("Browser.setWindowBounds", {"windowId": wid, "bounds": {"windowState": "maximized"}})
+    except Exception:
+        try:
+            drv.maximize_window()
+        except Exception:
+            pass
+    try:
+        drv.execute_cdp_cmd("Page.bringToFront", {})
+    except Exception:
+        pass
+    akhir = time.time() + 3
+    while time.time() < akhir:
+        try:
+            if drv.execute_script("return document.visibilityState") == "visible":
+                print("✅ Jendela Chrome dipulihkan (halaman tampak)")
+                return True
+        except Exception:
+            break
+        time.sleep(0.2)
+    print("⚠️ Halaman masih tersembunyi setelah dipulihkan; pengisian tetap dilanjutkan")
+    return False
+
+
 def pra_pilih_tanggal(tanggal, aktif):
     """[rev 40] Pilih tanggal slot SEKARANG (selagi menunggu; jendela Chrome biasanya masih di depan), bukan saat jam eksekusi tiba.
     Mengembalikan tanggal bila terpilih, selain itu None (bukan fatal: langkah eksekusi memilih ulang seperti sebelumnya)."""
@@ -3554,6 +3593,7 @@ def main():
                 if not sesi_dicek and waktu_tunggu <= pra_cek:
                     sesi_dicek = True
                     print()
+                    pastikan_jendela_tampak(driver, "pemeriksaan sesi")   # [rev 44]
                     _ok_s, _muat = pastikan_sesi(notifier, slot0)
                     if _muat:
                         observer_selected = False   # halaman dimuat ulang: observer dipilih ulang di langkah baris
@@ -3571,6 +3611,7 @@ def main():
                     observer_selected = False
                     tanggal_aktif = None
 
+            pastikan_jendela_tampak(driver, "sebelum eksekusi")   # [rev 44] jendela bisa diminimalkan lagi sesudah pemeriksaan sesi
             print("\n🚀 Eksekusi dimulai...")
 
             # [F1.3/F1.5] validasi ulang data TERBARU (Excel bisa berubah saat countdown)
