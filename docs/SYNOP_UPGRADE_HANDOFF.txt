@@ -54,7 +54,7 @@ TUJUAN FILE INI
 ================================================================================
 1. STATUS SAAT INI (PERBARUI SETIAP SESI)
 ================================================================================
-  Revisi catatan      : 44
+  Revisi catatan      : 45
   Terakhir diperbarui : 2026-11-26
   Tahap selesai       : A0, F0.1-F0.5, F1.1-F1.9 (lulus dry-run di web asli),
                         F3.4 (rev 18: 24 dari 24 sandi 14 Nov 2026 sesuai, 0 bermasalah),
@@ -2321,6 +2321,19 @@ FASE 4 - DASHBOARD, DISTRIBUSI, STABILISASI
                Uji: minimalkan Chrome bot saat menunggu; di log harus muncul 'Jendela Chrome tersembunyi ... dipulihkan' lalu pengisian 8-14 dtk. Bila kegagalan masih terjadi dengan jendela tampak, kirim
                baris '📶 Latensi' + snapshot; langkah berikut: tunggu popup lama tertutup + cek elementFromPoint sebelum klik Jenis.
                Berikutnya: build_exe.bat ulang (V7SATU ada di SynopWorker.exe).
+  [2026-12-03] Rev 45 - V7SATU.py + tests/test_rev45.py: TIGA PERMINTAAN PENGGUNA.
+               (1) Ganti tanggal 23 UTC -> 00 UTC: rev 40 memilih tanggal slot berikutnya segera saat masa tunggu mulai (sesudah slot 23 selesai), padahal web baru membuka tanggal baru sekitar 23:30 UTC.
+               Kini tanggal_sudah_dibuka(tanggal): tanggal D boleh dipilih bila waktu UTC >= D 00:00 - 30 menit (config session.tanggal_buka_menit_sebelum, default 30). pra_pilih_tanggal() sebelum itu
+               hanya mencetak 'belum dibuka' dan mengembalikan None; slot di tanggal yang sama tidak terpengaruh. Langkah cadangan di eksekusi (cek tanggal, pilih ulang) tetap ada.
+               (2) Mulai ulang halaman saat belum jam kirim: di loop tunggu, tiap 20 dtk tanggal_perlu_dipilih() memeriksa (hanya membaca DOM): tanggal belum terpilih, ATAU tampilan web bukan tanggal slot
+               (mis. dimuat ulang diam-diam / ter-logout lalu login ulang). Bila ya dan tanggal sudah dibuka -> pra_pilih_tanggal(). Jadi sesudah crash/auto-restart/logout/muat ulang, tanggal diisi dulu;
+               jam & observer tetap diisi di langkah eksekusi seperti biasa (observer_selected=False sesudah muat ulang). Halaman login tidak memicu klik (tanggal_di_web = None).
+               (3) Tabel aws_data (PK tanggal_utc+jam, di synop.db; dibuat otomatis): arah_angin, kec_angin, qff, qfe, bola_kering, bola_basah, t_maks, t_min, hujan_mm (REAL, NULL bila kosong/nonaktif; t_maks
+               hanya terisi 12 UTC, t_min 00 UTC, hujan tiap 3 jam) + dicatat. ID kolom DIPASTIKAN dari HTML asli (wind_dir_deg_dd, wind_speed_ff, input_qff, input_qfe, temp_drybulb_c_tttttt,
+               temp_wetbulb_c, temp_max_c_txtxtx, temp_min_c_tntntn, rainfall_last_mm). catat_data_aws(driver, db, slot) dipanggil sebelum isi_data (nilai asli AWS, belum tertimpa override hujan);
+               menunggu maks 5 dtk sampai bola kering terisi. Galat HANYA dicetak, tak pernah menggagalkan pengisian. Retry baris = baris ditimpa.
+               Tes: tests/test_rev45.py (offline, fungsi dicuplik dari V7SATU.py). BELUM teruji di Chrome asli. Uji: log 'Tanggal ... belum dibuka' saat menunggu slot 00 UTC, lalu 'Memilih tanggal'
+               sekitar 23:30 UTC; lalu sqlite3 data/synop.db "select * from aws_data". Berikutnya: build_exe.bat ulang.
 
 ################################################################################
 #  AKHIR FILE - SYNOP-UPGRADE-HANDOFF  (revisi tertera di bagian 1)            #

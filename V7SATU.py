@@ -2282,11 +2282,31 @@ def pastikan_jendela_tampak(drv=None, konteks=""):
     return False
 
 
+def tanggal_sudah_dibuka(tanggal, sekarang_utc=None):
+    """[rev 45] Web BMKG Satu baru membuka tanggal D sekitar 23:30 UTC pada D-1. True bila waktu UTC >= D 00:00 - session.tanggal_buka_menit_sebelum (default 30)."""
+    try:
+        menit = float((CFG.get("session", {}) or {}).get("tanggal_buka_menit_sebelum", 30))
+        buka = datetime.strptime(tanggal, "%Y-%m-%d").replace(tzinfo=timezone.utc) - timedelta(minutes=menit)
+    except Exception:
+        return True   # format tak dikenali: jangan menahan; langkah eksekusi punya cadangan
+    return (sekarang_utc or datetime.now(timezone.utc)) >= buka
+
+
+def tanggal_perlu_dipilih(tanggal, aktif):
+    """[rev 45] Selama menunggu: True bila tanggal slot sudah dibuka di web tetapi belum terpilih / tampilan web bukan tanggal itu (muat ulang diam-diam, logout-login)."""
+    if not tanggal or not tanggal_sudah_dibuka(tanggal):
+        return False
+    return aktif != tanggal or tanggal_di_web(driver) not in (None, tanggal)
+
+
 def pra_pilih_tanggal(tanggal, aktif):
     """[rev 40] Pilih tanggal slot SEKARANG (selagi menunggu; jendela Chrome biasanya masih di depan), bukan saat jam eksekusi tiba.
     Mengembalikan tanggal bila terpilih, selain itu None (bukan fatal: langkah eksekusi memilih ulang seperti sebelumnya)."""
     if not tanggal:
         return aktif
+    if not tanggal_sudah_dibuka(tanggal):   # [rev 45] mis. slot 00 UTC tanggal baru: web baru membuka ~23:30 UTC
+        print(f"⏳ Tanggal {tanggal} belum dibuka di web (dibuka sekitar 30 menit sebelum 00:00 UTC); dipilih nanti")
+        return None
     try:
         if tanggal_di_web(driver) == tanggal or memilih_tanggal(driver, tanggal) is True:
             return tanggal
@@ -2397,6 +2417,37 @@ def tanggal_di_web(driver):
     if label is None:
         return None
     return _tgl_dari_teks(label) or ("" if not label else None)
+
+
+_ID_AWS = {"arah_angin": "wind_dir_deg_dd", "kec_angin": "wind_speed_ff", "qff": "input_qff", "qfe": "input_qfe", "bola_kering": "temp_drybulb_c_tttttt",
+           "bola_basah": "temp_wetbulb_c", "t_maks": "temp_max_c_txtxtx", "t_min": "temp_min_c_tntntn", "hujan_mm": "rainfall_last_mm"}
+_JS_AWS = "var o={};for(var k in arguments[0]){var e=document.getElementById(arguments[0][k]);o[k]=e?(e.value||'').trim():'';}return o;"
+
+
+def catat_data_aws(drv, db, slot):
+    """[rev 45] Simpan nilai yang diisi Fill AWS Digi ke tabel aws_data (satu baris per slot). Hanya membaca DOM; tak pernah melempar galat."""
+    try:
+        if not slot or not slot[0]:
+            return
+        v = drv.execute_script(_JS_AWS, _ID_AWS)
+        akhir = time.time() + 5
+        while not v.get("bola_kering") and time.time() < akhir:   # nilai AWS bisa belum tiba sesaat setelah tombol Fill
+            time.sleep(0.5)
+            v = drv.execute_script(_JS_AWS, _ID_AWS)
+        num = {}
+        for k in _ID_AWS:
+            try:
+                num[k] = float(str(v.get(k, "")).replace(",", "."))
+            except ValueError:
+                num[k] = None   # kosong / kolom nonaktif pada jam ini
+        db.conn.execute("CREATE TABLE IF NOT EXISTS aws_data (tanggal_utc TEXT NOT NULL, jam TEXT NOT NULL, arah_angin REAL, kec_angin REAL, qff REAL, qfe REAL, "
+                        "bola_kering REAL, bola_basah REAL, t_maks REAL, t_min REAL, hujan_mm REAL, dicatat TEXT, PRIMARY KEY (tanggal_utc, jam))")
+        db.conn.execute("INSERT OR REPLACE INTO aws_data VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (slot[0], slot[1], *[num[k] for k in _ID_AWS], datetime.now().isoformat(timespec="seconds")))
+        db.conn.commit()
+        print(f"🗃️ Data AWS dicatat ke DB ({sum(x is not None for x in num.values())} dari {len(num)} nilai terbaca)")
+    except Exception as e:
+        print(f"⚠️ Data AWS gagal dicatat (diabaikan): {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")
 
 
 def baca_sandi(driver):
@@ -3556,6 +3607,7 @@ def main():
             pasif_detik = float((CFG.get("session", {}) or {}).get("pantau_pasif_detik", 60))
             tick_sesi = 0.0
             tanggal_aktif = pra_pilih_tanggal(slot0[0], tanggal_aktif)   # [rev 40] tanggal dipilih di awal tunggu
+            tick_tgl = time.time()   # [rev 45]
 
             # Countdown + monitoring perubahan Excel
             while waktu_tunggu > 0:
@@ -3589,6 +3641,11 @@ def main():
                             observer_selected = False
                             tanggal_aktif = pra_pilih_tanggal(slot0[0], None)
                     cek_selector_berkala(driver, notifier, slot0)
+
+                if time.time() - tick_tgl >= 20:   # [rev 45] tanggal baru dibuka web / halaman dimuat ulang diam-diam: pastikan tanggal terpilih
+                    tick_tgl = time.time()
+                    if tanggal_perlu_dipilih(slot0[0], tanggal_aktif):
+                        tanggal_aktif = pra_pilih_tanggal(slot0[0], None)
 
                 if not sesi_dicek and waktu_tunggu <= pra_cek:
                     sesi_dicek = True
@@ -3722,6 +3779,7 @@ def main():
                         timeout=15
                     )
 
+                    catat_data_aws(driver, db, slot)   # [rev 45] nilai asli Fill AWS Digi, sebelum bot mengisi/menimpa apa pun
                     _t_isi = time.time()
                     if not isi_data(driver, row, plan=rr.plan):
                         _detail = ("; ".join(GAGAL_WAJIB))[:300] if GAGAL_WAJIB else "lihat log di atas"
