@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT))
 from core.paths import ROOT, BUNDLE  # noqa: E402  [rev 36] mode .exe: web/ & core/*.json dibaca dari BUNDLE
 from core.config import load_config, resolve_path  # noqa: E402
 from core.db import SendLog  # noqa: E402
+from core import laporan as LAP  # noqa: E402  [rev 46]
 from core.formschema import build_schema, field_state, SEMUA_KOLOM  # noqa: E402
 from core.obsdb import ObsStore, normalisasi, URUTAN_KOLOM  # noqa: E402
 from core.validator import Validator, COLUMN_FIELD  # noqa: E402
@@ -474,6 +475,109 @@ def create_app(cfg=None, db_path=None):
             parse_slot("2000-01-01", jam)
         return dict(dari=tgl("dari"), sampai=tgl("sampai"), jam=jam, event=(a.get("event") or "").strip() or None,
                     q=(a.get("q") or "").strip() or None)
+
+    # ------------------------------------------------------------------ [rev 46] Laporan: Tabel Cuaca & Taman Alat
+    def _tgl(teks):
+        try:
+            return dt.date.fromisoformat((teks or "").strip())
+        except ValueError:
+            abort(400)
+
+    def _hari_wib():
+        return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=V.tz)).date()
+
+    def _kop():
+        k = cfg.get("laporan", {}) or {}
+        return {n: k[n] for n in ("instansi", "stasiun", "judul") if k.get(n)}
+
+    def _gambar(jenis, d, sumber, lebar, sampai=24):
+        if jenis == "cuaca":
+            return LAP.gambar_cuaca(d, LAP.baris_cuaca(sumber, d, V.tz), _kop(), sampai, lebar)
+        if jenis == "alat":
+            return LAP.gambar_alat(d, LAP.baris_alat(sumber, d), lebar)
+        abort(404)
+
+    def _rentang():
+        a, b = _tgl(request.args.get("dari")), _tgl(request.args.get("sampai"))
+        if a > b:
+            a, b = b, a
+        if (b - a).days > 92:
+            abort(400, "Rentang maksimal 93 hari")
+        return [a + dt.timedelta(days=i) for i in range((b - a).days + 1)], a, b
+
+    def _pdf_jenis(jenis, hari):
+        sumber, land = LAP.Sumber(path_db), jenis == "alat"
+        return LAP.pdf([_gambar(jenis, d, sumber, LAP.lebar_pdf(land)) for d in hari], land)
+
+    @app.route("/laporan")
+    def laporan():
+        h = _hari_wib()
+        return render_template("laporan.html", stasiun=nama_stasiun, hari_ini=h.isoformat(), awal_bulan=h.replace(day=1).isoformat(),
+                               dinas=[(k, n, j) for k, (n, j) in LAP.DINAS.items()])
+
+    @app.route("/laporan/gambar/<jenis>/<tanggal>.png")
+    def laporan_gambar(jenis, tanggal):
+        try:
+            lebar = min(2400, max(400, int(request.args.get("lebar", 1000))))
+        except ValueError:
+            lebar = 1000
+        r = Response(LAP.png(_gambar(jenis, _tgl(tanggal), LAP.Sumber(path_db), lebar)), mimetype="image/png")
+        r.headers["Cache-Control"] = "no-store"
+        return r
+
+    @app.route("/laporan/unduh/<jenis>.pdf")
+    def laporan_unduh(jenis):
+        if jenis not in ("cuaca", "alat"):
+            abort(404)
+        hari, a, b = _rentang()
+        r = Response(_pdf_jenis(jenis, hari), mimetype="application/pdf")
+        r.headers["Content-Disposition"] = f'attachment; filename="tabel_{jenis}_{a.isoformat()}_{b.isoformat()}.pdf"'
+        return r
+
+    @app.route("/laporan/unduh.zip")
+    def laporan_unduh_zip():
+        import zipfile
+        hari, a, b = _rentang()
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+            for jenis in ("cuaca", "alat"):
+                z.writestr(f"tabel_{jenis}_{a.isoformat()}_{b.isoformat()}.pdf", _pdf_jenis(jenis, hari))
+        r = Response(buf.getvalue(), mimetype="application/zip")
+        r.headers["Content-Disposition"] = f'attachment; filename="laporan_{a.isoformat()}_{b.isoformat()}.zip"'
+        return r
+
+    @app.route("/api/laporan/info")
+    def api_laporan_info():
+        d, sumber = _tgl(request.args.get("tanggal")), LAP.Sumber(path_db)
+        return jsonify(cuaca=[r[7] for r in LAP.baris_cuaca(sumber, d, V.tz)], alat=[r[22] for r in LAP.baris_alat(sumber, d)])
+
+    @app.route("/api/laporan/telegram", methods=["POST"])
+    def api_laporan_telegram():
+        import tempfile
+        from core.notify import Notifier
+        b = request.get_json(silent=True) or {}
+        d, kunci = _tgl(b.get("tanggal")), b.get("dinas")
+        if kunci not in LAP.DINAS:
+            return jsonify({"error": "Dinas tidak dikenal"}), 400
+        nama, jam = LAP.DINAS[kunci]
+        n = Notifier.from_config(cfg)
+        if not n.aktif:
+            return jsonify({"error": "Telegram belum diatur (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID di .env dan notify.enabled di config)"}), 400
+        baris = LAP.baris_cuaca(LAP.Sumber(path_db), d, V.tz)
+        kosong = sum(1 for r in baris[:jam] if not r[7])
+        cap = f"Tabel Cuaca - {nama}\n{LAP.tanggal_teks(d, True)}\nsampai jam {jam:02d}.00 WIB" + (f"\n\u26a0\ufe0f {kosong} jam belum ada data" if kosong else "")
+        tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+        try:
+            tmp.write(LAP.png(LAP.gambar_cuaca(d, baris, _kop(), jam, 1100)))
+            tmp.close()
+            ok = n._coba("sendPhoto", {"chat_id": n.chat_id, "caption": cap}, file_field=("photo", tmp.name))
+        finally:
+            try:
+                os.unlink(tmp.name)
+            except OSError:
+                pass
+        catat(d.isoformat(), "", "laporan_telegram", f"{nama} s.d. {jam:02d}.00 WIB: {'terkirim' if ok else 'GAGAL'}" + (f" ({kosong} jam kosong)" if kosong else ""))
+        return (jsonify(ok=True, kosong=kosong), 200) if ok else (jsonify({"error": "Gagal mengirim ke Telegram (lihat log)"}), 502)
 
     @app.route("/riwayat")
     def riwayat():

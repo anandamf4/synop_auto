@@ -54,7 +54,7 @@ TUJUAN FILE INI
 ================================================================================
 1. STATUS SAAT INI (PERBARUI SETIAP SESI)
 ================================================================================
-  Revisi catatan      : 45
+  Revisi catatan      : 46
   Terakhir diperbarui : 2026-11-26
   Tahap selesai       : A0, F0.1-F0.5, F1.1-F1.9 (lulus dry-run di web asli),
                         F3.4 (rev 18: 24 dari 24 sandi 14 Nov 2026 sesuai, 0 bermasalah),
@@ -2334,6 +2334,29 @@ FASE 4 - DASHBOARD, DISTRIBUSI, STABILISASI
                menunggu maks 5 dtk sampai bola kering terisi. Galat HANYA dicetak, tak pernah menggagalkan pengisian. Retry baris = baris ditimpa.
                Tes: tests/test_rev45.py (offline, fungsi dicuplik dari V7SATU.py). BELUM teruji di Chrome asli. Uji: log 'Tanggal ... belum dibuka' saat menunggu slot 00 UTC, lalu 'Memilih tanggal'
                sekitar 23:30 UTC; lalu sqlite3 data/synop.db "select * from aws_data". Berikutnya: build_exe.bat ulang.
+  [2026-12-03] Rev 46 - LAPORAN: Tabel Cuaca & Tabel Pengamatan Taman Alat dibuat otomatis dari DB, pratinjau + unduh PDF per rentang tanggal, kirim Tabel Cuaca ke Telegram per dinas.
+               FILE BARU: core/laporan.py (data+aturan+penggambar), web/laporan.html, web/static/bmkg_logo.png + bmkg_teks.png (diekstrak dari PDF contoh), tests/test_laporan.py.
+               DIUBAH: app.py (import + rute), web/base.html (navbar: Dashboard | LAPORAN | Riwayat). config.yaml TIDAK perlu diubah (kop surat opsional: laporan.instansi / laporan.stasiun / laporan.judul).
+               HALAMAN /laporan: (1) Pratinjau & unduh: Dari/Sampai (date picker) + preset Bulan ini / Bulan lalu / Hari ini; tab Tabel Cuaca | Taman Alat; pager hari; unduh PDF cuaca, PDF alat, atau ZIP keduanya
+               (1 halaman/hari, maks 93 hari). (2) Kirim ke Telegram: pilih tanggal (WIB) + 4 tombol dinas -> gambar tabel dipotong dari kop sampai jam: Malam 2 (18-00 UTC) 07 WIB, Pagi (01-06) 13 WIB,
+               Siang (07-12) 19 WIB, Malam 1 (13-17) 24 WIB (seluruh tabel). Ada konfirmasi sebelum kirim (+peringatan bila ada jam kosong); caption memuat dinas/tanggal/jam; dikirim lewat bot & grup notifikasi
+               yang sama (Notifier, TELEGRAM_BOT_TOKEN/CHAT_ID); tiap kiriman tercatat di Riwayat (event laporan_telegram). Rute: /laporan, /laporan/gambar/<jenis>/<tgl>.png, /laporan/unduh/<jenis>.pdf,
+               /laporan/unduh.zip, /api/laporan/info, POST /api/laporan/telegram.
+               SUMBER DATA: observasi (visibility, ww, awan, tanah, penguapan, penyinaran, hujan override) + aws_data (rev 45: BK, BB, angin, QFE, Tmax/Tmin, hujan AWS) + send_log.observer.
+               PRASYARAT PENTING: kolom BK/BB/angin/suhu/kelembaban/Tmax/Tmin/hujan hanya terisi untuk jam yang SUDAH tercatat di aws_data (mulai rev 45 dipasang). Data lama (mis. impor Excel) -> kolom itu kosong.
+               TABEL CUACA: hari WIB D = jam 01.00-24.00 WIB = 18 UTC (D-1) s.d. 17 UTC (D). Jarak = visibility km x 1000. Cuaca dari kode ww (95-99/91-94 Hujan+Petir; 17/29 Petir; 13 Kilat; 50-59 Gerimis;
+               60/61/80 Hujan Ringan; 62/63/81 Hujan; 64/65/82 Hujan Lebat; 10-12 & 40-49 Kabut; 04/05 Udara Kabur) selain itu dari tutupan awan (0-2 Cerah, 3-4 Cerah Berawan, 5-8 Berawan).
+               Arah = 8 mata angin dari derajat AWS; kec 0 = Calm. Kelembaban dihitung dari BK/BB (psikrometer, QFE bila ada): cocok 6/6 sampel stasiun. UJI BOLAK-BALIK: data dibangun dari tabel asli 01 Juni 2024,
+               hasil 24/24 baris identik (jarak, cuaca, arah, kec, suhu, RH). ASUMSI yang bisa disesuaikan di bagian ATURAN core/laporan.py: ww 10-12 = Kabut dan 04/05 = Udara Kabur (pilihan pengamat
+               stasiun tak bisa dipastikan dari contoh), ww 20-29 (hujan sudah berhenti) dianggap tidak mewakili cuaca saat ini kecuali 29.
+               TAMAN ALAT: hari UTC 00-23. 22 kolom sesuai formulir: visibility (km, seperti tulisan tangan; judul kolom tetap '(Meter)' mengikuti formulir), BK, BB, T-MAX (12 UTC), T-MIN (00 UTC), hujan (tiap 3 jam;
+               pakai hujan override pengamat bila aktif), awan rendah (jenis, dasar, puncak, arah/elevasi, banyaknya), menengah & tinggi (banyaknya/jenis, arah/tinggi), tutupan, penguapan (00 UTC),
+               penyinaran matahari (00 UTC), keadaan tanah, nama obs (inisial). '==' = memang tidak diamati jam itu; kosong = datanya belum ada. KETERBATASAN: kolom 'Dibaca' penguapan (bacaan alat) tidak
+               tersimpan di DB -> dibiarkan kosong untuk ditulis tangan; 'Di Kurang/Tambah' diisi penguapan_mm. Hanya lapisan awan ke-1 yang ditampilkan.
+               GAMBAR/PDF: satu penggambar Pillow untuk pratinjau, PDF, dan Telegram (kop: logo & teks kini di dalam kotaknya). PDF = gambar berpalet + Flate (~90 KB/halaman, tajam); TEKS DI PDF TIDAK BISA
+               DISALIN. Font Arial (Windows) / Liberation / DejaVu. PDF ditulis dengan penulis PDF minimal (tanpa pustaka baru; Pillow sudah ada di requirements).
+               TES: python tests/test_laporan.py (41 pemeriksaan, offline; Telegram dipalsukan). BELUM teruji di Chrome/Windows asli & Telegram asli. Uji manual: buka Laporan -> pratinjau -> unduh PDF; kirim dinas
+               ke grup. Berikutnya: build_exe.bat ulang (app.py, core/ dan web/ ada di paket).
 
 ################################################################################
 #  AKHIR FILE - SYNOP-UPGRADE-HANDOFF  (revisi tertera di bagian 1)            #
