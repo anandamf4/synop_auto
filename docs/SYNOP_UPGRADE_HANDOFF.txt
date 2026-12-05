@@ -54,7 +54,7 @@ TUJUAN FILE INI
 ================================================================================
 1. STATUS SAAT INI (PERBARUI SETIAP SESI)
 ================================================================================
-  Revisi catatan      : 53
+  Revisi catatan      : 55
   Terakhir diperbarui : 2026-12-05
   Perubahan terakhir  : Rev 53 - judul kolom QFF/QFE ME 48 menjadi inch;
                         data dan logika tidak diubah.
@@ -2431,6 +2431,23 @@ FASE 4 - DASHBOARD, DISTRIBUSI, STABILISASI
                Berikutnya: build_exe.bat ulang; jalankan bot rev 45+ agar aws_data terisi; uji manual di Chrome/HP asli; bandingkan ME 48 dengan preview BMKG Satu.
 
   [2026-12-05] Rev 53 - LABEL SATUAN QFF/QFE DI ME 48. Pada core/me48.py, judul kolom QFF (mb) dan QFE (mb) diganti menjadi QFF (inch) dan QFE (inch) sesuai permintaan pengguna. Hanya label tampilan yang berubah; pengolahan dan nilai QFF/QFE tidak diubah. Label kolom koreksi QFF/QFE juga tidak diubah.
+
+  [2026-12-05] Rev 54 - LOADING RATA TENGAH, URUTAN BARIS TREN, ISI SISI KANAN TREN DASHBOARD, BAWAH KOLOM KANAN FORM SEJAJAR BAR SIMPAN. (Hanya web/; app.py, core/, V7SATU.py TIDAK diubah.)
+               (1) LAPORAN: penanda 'Memuat laporan...' kini di TENGAH area pratinjau (sebelumnya padding-top 80px -> terlalu ke bawah). Overlay = grid 1 baris setinggi min(100%, 360px) supaya pada pratinjau tinggi chip tetap di layar;
+               tinggi minimum pratinjau 140 -> 220px.
+               (2) TREN CUACA (dashboard & form, base.html renderTren): urutan baris/kolom = Vis, ww, W1/W2, N (okta), CL/CM/CH, Tanah (sebelumnya N, Vis, ww, W1/W2, CL/CM/CH, Tanah). Lebar kolom tabel form disesuaikan.
+               (3) DASHBOARD: sisi kanan kartu tren diisi blok 'Kelengkapan data' = chip tiap jam (hijau = sudah ada, kuning putus-putus = belum) berupa tautan ke form jam itu, plus 'cara baca' tabel (terang = jendela W1/W2, panah = perubahan N, '-' = kosong).
+               Kolom kanan kini direntangkan setinggi tabel (align-items:stretch) sehingga tak ada ruang kosong. Hanya mode dashboard; kartu tren di form tidak berubah (sempit 360px).
+               (4) FORM PENGISIAN: akar masalah 'Pemeriksaan terpotong' = kolom kanan (sticky) tertahan di ujung bawah .dua, sedangkan bar Simpan berada DI LUAR .dua -> bawah kolom kanan tidak sama dengan bawah bar.
+               Perbaikan: bar Simpan dipindah ke dalam kolom kiri (div.kiri, di bawah #form); .dua kini berakhir tepat di bawah bar dan margin-bawah bar = 0 di desktop; hack margin-right:376px dihapus.
+               Kartu kanan (Tren & Pemeriksaan) dibuat fleksibel (flex:0 1 auto, min-height 200/170px, overflow-y:auto) sehingga di layar pendek yang menyusut/bergulir adalah ISI tiap kartu, bukan kartunya terpotong. HP (<=1020px): .kiri display:contents + bar order:9 -> urutan & perilaku sticky sama seperti sebelumnya.
+               TES: tests/test_rev54.py. Berikutnya: build_exe.bat ulang; cek visual di Chrome (laporan memuat, dashboard tren, form jam 06 scroll ke bawah) & HP asli.
+
+  [2026-12-05] Rev 55 - JARAK KARTU TREN SAAT SCROLL = JARAK AWAL; BADGE JENDELA W1/W2 DI KANAN TEKS JAM. (Hanya web/; Python TIDAK diubah.)
+               (1) form.html: --top-samping = tinggi header + tinggi bilah judul + 12 (jarak bilah) + 12 (tambahan) -> kartu kanan menempel 24px di bawah bilah judul saat scroll, padahal jarak awal ke kartu 'Hujan ringan' = 16px (margin kartu).
+               Kini tambahan 12 -> 4 sehingga jarak saat scroll = 16px. Bawah kolom kanan tetap sejajar bar Simpan (batas bawah 100vh-12 tidak berubah).
+               (2) base.html: .tr-wrap.tegak .tr-top{justify-content:flex-start; gap 6px; teks 13px; badge 11.5px} -> badge 'Jendela W1/W2' rapat di kanan teks '6 jam sebelum 09:00 UTC' (sebelumnya terdorong ke ujung/baris bawah di kartu form 360px). Dashboard (datar) tetap di ujung kanan.
+               TES: tests/test_rev55.py.
 
 ################################################################################
 #  AKHIR FILE - SYNOP-UPGRADE-HANDOFF  (revisi tertera di bagian 1)            #

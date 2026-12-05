@@ -111,7 +111,7 @@ dialog::backdrop{background:rgba(5,14,26,.55);backdrop-filter:blur(3px)}
 @media (max-width:640px){.nav,.merek small{display:none}.atas .dalam{gap:10px}main{padding:0 12px}}
 /* [rev 48] panel tren cuaca (form: tabel tegak per jam; dashboard: tabel datar, jam = kolom) */
 .aksi-tren{display:flex;gap:8px;flex-wrap:wrap}
-.tr-top{display:flex;gap:6px 10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}.tr-top b{font-size:13.5px;color:var(--judul)}
+.tr-top{display:flex;gap:6px 10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}.tr-top b{font-size:13.5px;color:var(--judul)}.tr-top .badge{white-space:nowrap}.tr-wrap.tegak .tr-top{justify-content:flex-start;gap:6px}.tr-wrap.tegak .tr-top b{font-size:13px}.tr-wrap.tegak .tr-top .badge{font-size:11.5px;padding:3px 8px}   /* [rev 55] badge di kanan teks jam (dirapatkan agar muat 1 baris di kartu 360px) */
 .tr-tab{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:13px;font-variant-numeric:tabular-nums}
 .tr-tab th{padding:0 2px 8px;font-size:10.5px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--redup);text-align:center;border-bottom:1px solid var(--garis)}
 .tr-tab td{padding:8px 2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--garis2)}
@@ -128,7 +128,12 @@ dialog::backdrop{background:rgba(5,14,26,.55);backdrop-filter:blur(3px)}
 .tr-h{list-style:none;margin:0;padding:0;display:grid;gap:9px;font-size:13px;line-height:1.45}.tr-h li{display:flex;gap:8px;align-items:flex-start}.tr-h li svg{margin-top:2px;flex:none;color:var(--biru)}.tr-h li.warn svg{color:var(--kuning)}
 .tr-h li[hidden]{display:none}
 .tr-h li.live{padding-top:9px;border-top:1px dashed var(--garis);color:var(--judul);font-weight:600}
-@media (min-width:900px){.tr-wrap.datar{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px;align-items:start}.tr-wrap.datar .tr-side{margin-top:0}}
+@media (min-width:900px){.tr-wrap.datar{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px;align-items:stretch}.tr-wrap.datar .tr-side{margin-top:0}}
+/* [rev 54] dashboard: blok kelengkapan data di sisi kanan tren */
+.tr-kel{margin-top:14px;padding-top:12px;border-top:1px dashed var(--garis)}.tr-kel .tr-ht{margin-bottom:10px}
+.tr-chips{display:flex;gap:6px;flex-wrap:wrap}.tr-chips a{min-width:36px;text-align:center;padding:4px 9px;border-radius:99px;font:600 12px var(--mono);text-decoration:none;border:1px solid var(--garis);color:var(--judul)}
+.tr-chips a.ok{background:color-mix(in srgb,var(--hijau) 14%,transparent);border-color:color-mix(in srgb,var(--hijau) 45%,transparent)}.tr-chips a.kos{background:var(--kuning-t);border-style:dashed;border-color:var(--kuning)}.tr-chips a:hover{filter:brightness(.96)}
+.tr-cara{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--redup)}
 @media (max-width:520px){.tr-tab.datar td:first-child,.tr-tab.datar th:first-child{width:70px;font-size:11px}.tr-tab{font-size:12px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -145,16 +150,17 @@ function renderTren(el,j,mode){const H=j.baris,m=H.length-j.jendela,v=x=>(x==nul
  const pn=(a,b)=>{a=parseInt(a);b=parseInt(b);return(isNaN(a)||isNaN(b)||a===b)?"":b>a?'<span class="tr-naik" title="awan bertambah">▲</span>':'<span class="tr-turun" title="awan berkurang">▼</span>'};
  const ww=b=>b.ww==null?"–":String(b.ww).padStart(2,"0"),aw=b=>[b.cl,b.cm,b.ch].map(v).join("·"),jm=(b)=>esc(b.jam.slice(0,2)),tt=b=>b.tanggal!==j.tanggal?` title="${esc(b.tanggal)}"`:"";
  const N=(b,i)=>v(b.n)+(i?pn(H[i-1].n,b.n):"");let tab;
- if(!datar)tab=`<table class="tr-tab"><colgroup><col style="width:13%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:15%"><col style="width:19%"><col style="width:19%"></colgroup>
-  <thead><tr><th>Jam</th><th title="Tutupan awan total (okta)">N</th><th title="Visibility (km)">Vis</th><th title="Cuaca saat pengamatan">ww</th><th title="Cuaca lalu W1/W2">W1/W2</th><th title="Jenis awan rendah / menengah / tinggi">CL/CM/CH</th><th>Tanah</th></tr></thead><tbody>`+
-  H.map((b,i)=>{const c=i>=m?"dlm":"lam";return b.ada?`<tr class="${c}"><td class="jm"${tt(b)}>${jm(b)}</td><td class="m">${N(b,i)}</td><td class="m">${v(b.vis)}</td><td class="ww">${ww(b)}</td><td class="m">${v(b.w1)}/${v(b.w2)}</td><td class="m">${aw(b)}</td><td class="sm" title="${esc(b.tanah||"")}">${v(b.tanah)}</td></tr>`:
+ if(!datar)tab=`<table class="tr-tab"><colgroup><col style="width:13%"><col style="width:11%"><col style="width:11%"><col style="width:15%"><col style="width:12%"><col style="width:19%"><col style="width:19%"></colgroup>
+  <thead><tr><th>Jam</th><th title="Visibility (km)">Vis</th><th title="Cuaca saat pengamatan">ww</th><th title="Cuaca lalu W1/W2">W1/W2</th><th title="Tutupan awan total (okta)">N</th><th title="Jenis awan rendah / menengah / tinggi">CL/CM/CH</th><th>Tanah</th></tr></thead><tbody>`+
+  H.map((b,i)=>{const c=i>=m?"dlm":"lam";return b.ada?`<tr class="${c}"><td class="jm"${tt(b)}>${jm(b)}</td><td class="m">${v(b.vis)}</td><td class="ww">${ww(b)}</td><td class="m">${v(b.w1)}/${v(b.w2)}</td><td class="m">${N(b,i)}</td><td class="m">${aw(b)}</td><td class="sm" title="${esc(b.tanah||"")}">${v(b.tanah)}</td></tr>`:
    `<tr class="kos ${c}"><td class="jm"${tt(b)}>${jm(b)}</td><td colspan="6">belum ada data</td></tr>`}).join("")+`</tbody></table>`;
- else{const R=[["N (okta)",N],["Vis (km)",b=>v(b.vis)],["ww",ww],["W1/W2",b=>`${v(b.w1)}/${v(b.w2)}`],["CL/CM/CH",aw],["Tanah",b=>v(b.tanah_kode)]];
+ else{const R=[["Vis (km)",b=>v(b.vis)],["ww",ww],["W1/W2",b=>`${v(b.w1)}/${v(b.w2)}`],["N (okta)",N],["CL/CM/CH",aw],["Tanah",b=>v(b.tanah_kode)]];
   tab=`<table class="tr-tab datar"><thead><tr><th>Jam UTC</th>${H.map((b,i)=>`<th class="${i>=m?"dlm":"lam"}"${tt(b)}>${jm(b)}</th>`).join("")}</tr></thead><tbody>`+
    R.map(([l,f])=>`<tr><td>${l}</td>${H.map((b,i)=>`<td class="m ${i>=m?"dlm":"lam"}">${b.ada?f(b,i):"–"}</td>`).join("")}</tr>`).join("")+`</tbody></table>`}
+ const ada=H.filter(b=>b.ada).length,kel=datar?`<div class="tr-kel"><div class="tr-ht">${ico("check")}Kelengkapan data · ${ada}/${H.length} jam</div><div class="tr-chips">${H.map(b=>`<a class="${b.ada?"ok":"kos"}" href="/form/${b.tanggal}/${b.jam}" title="${b.ada?"Buka":"Isi"} form ${esc(b.jam)} UTC">${jm(b)}</a>`).join("")}</div><p class="tr-cara">Kolom terang = jendela W1/W2 · ▲▼ = perubahan tutupan awan (N) · – = belum diisi. Klik jam untuk membuka formnya; jam yang kosong bisa langsung diisi.</p></div>`:"";
  const P=(j.petunjuk||[]).map(p=>`<li class="${p.jenis}">${ico(p.jenis==="warn"?"alert":"info")}<span>${esc(p.teks)}</span></li>`).join("");
  el.innerHTML=`<div class="tr-wrap ${datar?"datar":"tegak"}"><div><div class="tr-top"><b>${H.length} jam sebelum ${esc(j.jam)} UTC</b><span class="badge b-running">Jendela W1/W2: ${j.jendela} jam</span></div>${tab}</div>
-  <div class="tr-side"><div class="tr-ht">${ico("info")}Petunjuk</div><ul class="tr-h">${P||'<li class="kos">Belum ada data jam sebelumnya untuk dianalisis.</li>'}<li class="live" id="tr-live" hidden></li></ul></div></div>`}
+  <div class="tr-side"><div class="tr-ht">${ico("info")}Petunjuk</div><ul class="tr-h">${P||'<li class="kos">Belum ada data jam sebelumnya untuk dianalisis.</li>'}<li class="live" id="tr-live" hidden></li></ul>${kel}</div></div>`}
 /* [rev 52] kotak tanggal: klik di luar angka (bagian kosong/kanan) membuka kalender; klik pada angka tetap untuk mengetik */
 (function(){const c=document.createElement("canvas").getContext("2d"),tepi=t=>{const s=getComputedStyle(t);c.font=s.font;return(parseFloat(s.paddingLeft)||0)+(parseFloat(s.borderLeftWidth)||0)+c.measureText("88/88/8888").width+6};
  const area=(t,e)=>{const r=t.getBoundingClientRect(),x=e.clientX-r.left;return x>tepi(t)&&x<r.width-34};   // 34px kanan = ikon kalender bawaan (sudah membuka sendiri)

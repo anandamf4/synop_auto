@@ -19,6 +19,11 @@
 .dinas small{font-weight:400;color:var(--redup)}
 #me48-aksi:not([hidden]){display:flex;gap:8px;flex-wrap:wrap}
 #me48-box{margin-bottom:6px}
+/* [rev 52] penanda memuat di atas pratinjau */
+.pratinjau{position:relative;min-height:140px}.pratinjau .memuat{position:absolute;inset:0;display:none;justify-content:center;align-items:flex-start;padding-top:80px;z-index:5;background:color-mix(in srgb,var(--kartu) 55%,transparent);border-radius:var(--r-s)}
+.pratinjau .memuat span{display:inline-flex;gap:10px;align-items:center;padding:10px 18px;border-radius:99px;background:var(--kartu);border:1px solid var(--garis);box-shadow:0 8px 24px rgba(15,30,60,.16);font-weight:600;color:var(--judul)}
+.pratinjau.sibuk .memuat{display:flex}.pratinjau.sibuk>.kertas,.pratinjau.sibuk>#me48-box{opacity:.5;transition:opacity .15s}.pratinjau .memuat .i{width:20px;height:20px;color:var(--biru)}
+.tombol.sibuk{pointer-events:none;opacity:.85}
 .catatan{color:var(--redup);font-size:13px;margin:8px 0 0}
 </style>
 {% endblock %}
@@ -47,16 +52,20 @@
   <button type="button" id="maju" aria-label="Hari berikutnya"><svg class="i"><use href="#i-right"/></svg></button>
   <span class="info" id="info"></span>
   <span class="sp"></span>
-  <span id="me48-aksi" hidden><a class="tombol kecil" id="me-penuh" href="#"><svg class="i"><use href="#i-list"/></svg>Layar penuh</a><a class="tombol kecil utama" id="me-cetak" href="#"><svg class="i"><use href="#i-down"/></svg>Cetak / simpan PDF</a></span>
+  <span id="me48-aksi" hidden><a class="tombol kecil" id="me-penuh" href="#"><svg class="i"><use href="#i-list"/></svg>Layar penuh</a></span>
  </div>
- <div class="kertas" id="kertas-gb"><img id="gb" alt="Pratinjau tabel"></div>
- <div id="me48-box" hidden></div>
+ <div class="pratinjau" id="pratinjau">
+  <div class="kertas" id="kertas-gb"><img id="gb" alt="Pratinjau tabel"></div>
+  <div id="me48-box" hidden></div>
+  <div class="memuat" role="status" aria-live="polite"><span><svg class="i putar"><use href="#i-loader"/></svg>Memuat laporan…</span></div>
+ </div>
  <div class="baris-aksi">
   <a class="tombol utama" id="u-alat" href="#"><svg class="i"><use href="#i-down"/></svg>Taman Alat (PDF)</a>
   <a class="tombol utama" id="u-cuaca" href="#"><svg class="i"><use href="#i-down"/></svg>Tabel Cuaca (PDF)</a>
-  <a class="tombol" id="u-zip" href="#"><svg class="i"><use href="#i-down"/></svg>Keduanya (ZIP)</a>
+  <a class="tombol utama" id="u-me48" href="#"><svg class="i"><use href="#i-down"/></svg>ME 48 (PDF)</a>
+  <a class="tombol" id="u-zip" href="#"><svg class="i"><use href="#i-down"/></svg>Ketiganya (ZIP)</a>
  </div>
- <p class="catatan">Satu halaman per hari. Tabel Cuaca memakai hari WIB (01.00–24.00 WIB), Taman Alat memakai hari UTC (00–23 UTC). Kolom yang datanya belum tercatat dibiarkan kosong.</p>
+ <p class="catatan">Taman Alat & Tabel Cuaca: satu halaman per hari; ME 48: empat halaman per hari (6 jam per halaman). Tabel Cuaca memakai hari WIB (01.00–24.00 WIB), Taman Alat memakai hari UTC (00–23 UTC). Kolom yang datanya belum tercatat dibiarkan kosong.</p>
 </section>
 
 <section class="kartu" aria-labelledby="h-tg">
@@ -77,16 +86,19 @@ const akhirBulan=s=>tambah(tambah(awalBulan(s),32).slice(0,8)+"01",-1);
 let jenis="alat",tgl="{{ hari_ini }}",nomor=0;
 const fmt=s=>new Date(s+"T00:00:00Z").toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
 function rentang(){let a=$("#dari").value,b=$("#sampai").value;if(a&&b&&a>b)[a,b]=[b,a];return [a,b]}
-function sinkron(){
+const sibuk=on=>$("#pratinjau").classList.toggle("sibuk",on);
+/* reset=true (rentang tanggal diubah): tampilkan laporan TANGGAL MULAI lebih dulu */
+function sinkron(reset){
  const [a,b]=rentang();if(!a||!b)return;
- if(tgl<a||tgl>b)tgl=b;
+ if(reset===true||tgl<a||tgl>b)tgl=a;
  $("#tgl").textContent=fmt(tgl);$("#mundur").disabled=tgl<=a;$("#maju").disabled=tgl>=b;
  const q=`dari=${a}&sampai=${b}`,my=++nomor;
- $("#u-cuaca").href=`/laporan/unduh/cuaca.pdf?${q}`;$("#u-alat").href=`/laporan/unduh/alat.pdf?${q}`;$("#u-zip").href=`/laporan/unduh.zip?${q}`;
- const me=jenis==="me48";$("#kertas-gb").hidden=me;$("#me48-box").hidden=!me;$("#me48-aksi").hidden=!me;
- if(me){$("#me-penuh").href=`/laporan/me48/${tgl}`;$("#me-cetak").href=`/laporan/me48/${tgl}?cetak=1`;
-  fetch(`/laporan/me48/${tgl}?frag=1`).then(r=>r.text()).then(h=>{if(my===nomor)$("#me48-box").innerHTML=h}).catch(()=>toast("Pratinjau ME 48 gagal dimuat.","err"))}
- else $("#gb").src=`/laporan/gambar/${jenis}/${tgl}.png?lebar=${Math.min(1600,Math.round(innerWidth*1.2))}`;
+ $("#u-cuaca").href=`/laporan/unduh/cuaca.pdf?${q}`;$("#u-alat").href=`/laporan/unduh/alat.pdf?${q}`;$("#u-me48").href=`/laporan/unduh/me48.pdf?${q}`;$("#u-zip").href=`/laporan/unduh.zip?${q}`;
+ sibuk(true);const me=jenis==="me48",fin=()=>{if(my===nomor)sibuk(false)};
+ $("#kertas-gb").hidden=me;$("#me48-box").hidden=!me;$("#me48-aksi").hidden=!me;
+ if(me){$("#me-penuh").href=`/laporan/me48/${tgl}`;
+  fetch(`/laporan/me48/${tgl}?frag=1`).then(r=>r.text()).then(h=>{if(my===nomor){$("#me48-box").innerHTML=h;fin()}}).catch(()=>{fin();toast("Pratinjau ME 48 gagal dimuat.","err")})}
+ else{$("#gb").onload=fin;$("#gb").onerror=()=>{fin();toast("Gambar gagal dibuat. Coba muat ulang halaman.","err")};$("#gb").src=`/laporan/gambar/${jenis}/${tgl}.png?lebar=${Math.min(1600,Math.round(innerWidth*1.2))}&t=${Date.now()}`}
  $("#info").textContent="memuat…";
  fetch(`/api/laporan/info?tanggal=${tgl}`).then(r=>r.json()).then(j=>{if(my!==nomor)return;
   const c=j.cuaca.filter(Boolean).length,t=j.alat.filter(Boolean).length;
@@ -94,11 +106,15 @@ function sinkron(){
 }
 $$(".tab button").forEach(b=>b.onclick=()=>{jenis=b.dataset.j;$$(".tab button").forEach(x=>x.setAttribute("aria-pressed",x===b));sinkron()});
 $("#mundur").onclick=()=>{tgl=tambah(tgl,-1);sinkron()};$("#maju").onclick=()=>{tgl=tambah(tgl,1);sinkron()};
-$("#dari").onchange=$("#sampai").onchange=sinkron;
-$("#p-bulan").onclick=()=>{$("#dari").value=awalBulan(HARI_INI);$("#sampai").value=HARI_INI;sinkron()};
-$("#p-lalu").onclick=()=>{const u=tambah(awalBulan(HARI_INI),-1);$("#dari").value=awalBulan(u);$("#sampai").value=akhirBulan(u);sinkron()};
-$("#p-hari").onclick=()=>{$("#dari").value=$("#sampai").value=HARI_INI;sinkron()};
-$("#gb").onerror=()=>toast("Gambar gagal dibuat. Coba muat ulang halaman.","err");
+$("#dari").onchange=$("#sampai").onchange=()=>sinkron(true);
+$("#p-bulan").onclick=()=>{$("#dari").value=awalBulan(HARI_INI);$("#sampai").value=HARI_INI;sinkron(true)};
+$("#p-lalu").onclick=()=>{const u=tambah(awalBulan(HARI_INI),-1);$("#dari").value=awalBulan(u);$("#sampai").value=akhirBulan(u);sinkron(true)};
+$("#p-hari").onclick=()=>{$("#dari").value=$("#sampai").value=HARI_INI;sinkron(true)};
+/* unduhan lewat fetch: tombol menampilkan "Menyiapkan…" sampai file siap (ME 48 & rentang panjang bisa beberapa detik) */
+["u-alat","u-cuaca","u-me48","u-zip"].forEach(id=>{const el=$("#"+id);el.onclick=async e=>{e.preventDefault();if(el.classList.contains("sibuk"))return;const isi=el.innerHTML;el.classList.add("sibuk");el.innerHTML=`<svg class="i putar"><use href="#i-loader"/></svg>Menyiapkan…`;
+  try{const r=await fetch(el.href);if(!r.ok)throw new Error(r.status);const m=(r.headers.get("Content-Disposition")||"").match(/filename="([^"]+)"/),u=URL.createObjectURL(await r.blob()),a=document.createElement("a");a.href=u;a.download=m?m[1]:"laporan";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Unduhan siap.","ok")}
+  catch(err){toast("Gagal menyiapkan unduhan: "+err.message,"err")}
+  el.classList.remove("sibuk");el.innerHTML=isi}});
 
 $$("button.kirim").forEach(b=>b.onclick=async()=>{
  const d=$("#tg-tgl").value,n=+b.dataset.j;if(!d){toast("Pilih tanggal dulu.","err");return}
