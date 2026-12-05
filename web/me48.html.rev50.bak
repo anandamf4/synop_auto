@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block judul %}ME 48 {{ tanggal }}{% endblock %}
+{% block navlaporan %}aria-current="page"{% endblock %}
+{% block kepala %}
+<link rel="stylesheet" href="/static/me48.css">
+<style>
+main{max-width:none;padding-left:20px;padding-right:20px}
+.me-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.me-bar h1{margin:0 8px 0 0;font-size:20px}.me-bar .tgl{font-weight:600;min-width:150px;text-align:center}
+.me-info{color:var(--redup);font-size:13px;margin:0 0 14px}
+@media print{@page{size:A3 landscape;margin:8mm}header,nav,.me-bar,.me-info,footer,.toast{display:none!important}main{padding:0}.me-kertas{border:0;padding:0;overflow:visible}}
+</style>
+{% endblock %}
+{% block isi %}
+<div class="me-bar">
+ <h1>LAPORAN ME 48</h1>
+ <a class="tombol kecil" href="/laporan"><svg class="i"><use href="#i-left"/></svg>Laporan</a>
+ <a class="tombol kecil" href="/laporan/me48/{{ prev }}" aria-label="Hari sebelumnya"><svg class="i"><use href="#i-left"/></svg></a>
+ <span class="tgl">{{ tanggal_teks }}</span>
+ <a class="tombol kecil" href="/laporan/me48/{{ nxt }}" aria-label="Hari berikutnya"><svg class="i"><use href="#i-right"/></svg></a>
+ <button type="button" class="kecil utama" onclick="window.print()"><svg class="i"><use href="#i-down"/></svg>Cetak / simpan PDF</button>
+</div>
+<p class="me-info">Hari UTC 00&ndash;23, tata letak mengikuti formulir ME 48. Diisi dari data tersimpan (observasi, AWS Digi, sandi terkirim). Kolom yang tidak tersimpan di sistem (derajat panas, koreksi QFF/QFE, radiasi, catatan, paraf) dibiarkan kosong.</p>
+{% include "me48_tabel.html" %}
+{% if cetak %}<script>addEventListener("load",()=>setTimeout(()=>window.print(),400))</script>{% endif %}
+{% endblock %}

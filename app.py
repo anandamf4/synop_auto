@@ -15,6 +15,7 @@ data yang tersimpan tidak akan ditolak validator bot. Data disimpan di tabel `ob
 
 Keamanan: untuk jaringan lokal. Isi WEB_PIN di .env agar halaman meminta PIN (opsional).
 """
+import re
 import argparse
 import datetime as dt
 import hmac
@@ -34,6 +35,8 @@ from core.paths import ROOT, BUNDLE  # noqa: E402  [rev 36] mode .exe: web/ & co
 from core.config import load_config, resolve_path  # noqa: E402
 from core.db import SendLog  # noqa: E402
 from core import laporan as LAP  # noqa: E402  [rev 46]
+from core import tren as TREN  # noqa: E402  [rev 47]
+from core import me48 as ME48  # noqa: E402  [rev 48]
 from core.formschema import build_schema, field_state, SEMUA_KOLOM  # noqa: E402
 from core.obsdb import ObsStore, normalisasi, URUTAN_KOLOM  # noqa: E402
 from core.validator import Validator, COLUMN_FIELD  # noqa: E402
@@ -245,14 +248,21 @@ def create_app(cfg=None, db_path=None):
     @app.route("/api/salin")
     def api_salin():
         tanggal, jam = parse_slot(request.args.get("tanggal", ""), request.args.get("jam", ""))
-        data = OBS.sebelumnya(tanggal, jam)
+        asal = (OBS.slot_berikutnya if request.args.get("arah") == "sesudah" else OBS.slot_sebelumnya)(tanggal, jam)   # [rev 47] arah=sesudah: salin dari jam setelahnya (koreksi jam lama)
+        data = OBS.get(*asal)
         if data is None:
             return jsonify({"ada": False}), 404
         data = kanonik(data)
         for k in ("hujan_override_aktif", "hujan_override_mm", "penguapan_mm", "penguapan_ie", "radiasi_kosongkan",
                   "radiasi_matahari", "lama_penyinaran_jam"):     # override hujan & penguapan tidak ikut disalin
             data.pop(k, None)
-        return jsonify({"ada": True, "data": data, "dari": OBS.slot_sebelumnya(tanggal, jam)})
+        return jsonify({"ada": True, "data": data, "dari": asal})
+
+    @app.route("/api/tren/<tanggal>/<jam>")
+    def api_tren(tanggal, jam):
+        """[rev 47] 6 jam sebelum slot (ww, W1/W2, N, vis, awan, hujan, tanah) + jendela W1/W2 + petunjuk."""
+        parse_slot(tanggal, jam)
+        return jsonify(TREN.tren(lambda a, b: (lambda d: kanonik(d) if d is not None else None)(OBS.get(a, b)), path_db, tanggal, jam))
 
     @app.route("/api/salin_rentang", methods=["POST"])
     def api_salin_rentang():
@@ -506,7 +516,10 @@ def create_app(cfg=None, db_path=None):
         return [a + dt.timedelta(days=i) for i in range((b - a).days + 1)], a, b
 
     def _pdf_jenis(jenis, hari):
-        sumber, land = LAP.Sumber(path_db), jenis == "alat"
+        sumber, land = LAP.Sumber(path_db), jenis in ("alat", "me48")
+        if jenis == "me48":   # [rev 52] 4 halaman per hari (6 jam per halaman, seperti formulir asli)
+            m = re.search(r"\((\d{5})\)", nama_stasiun or "")
+            return LAP.pdf([im for d in hari for im in ME48.halaman(sumber, path_db, d, V.tz, LAP.lebar_pdf(True), m.group(1) if m else "")], True)
         return LAP.pdf([_gambar(jenis, d, sumber, LAP.lebar_pdf(land)) for d in hari], land)
 
     @app.route("/laporan")
@@ -514,6 +527,17 @@ def create_app(cfg=None, db_path=None):
         h = _hari_wib()
         return render_template("laporan.html", stasiun=nama_stasiun, hari_ini=h.isoformat(), awal_bulan=h.replace(day=1).isoformat(),
                                dinas=[(k, n, j) for k, (n, j) in LAP.DINAS.items()])
+
+    @app.route("/laporan/me48/<tanggal>")
+    def laporan_me48(tanggal):
+        """[rev 49] Formulir LAPORAN ME 48 (hari UTC). ?frag=1 = hanya tabel (untuk tab di halaman Laporan); ?cetak=1 = langsung buka dialog cetak/PDF."""
+        d = _tgl(tanggal)
+        m = re.search(r"\((\d{5})\)", nama_stasiun or "")
+        ctx = dict(stasiun=nama_stasiun, wmo=m.group(1) if m else "", tanggal=d.isoformat(), tanggal_teks=LAP.tanggal_teks(d, False), spec=ME48.header(), grup=ME48.GRUP,
+                   ncol=sum(g[2] for g in ME48.GRUP), legenda=ME48.LEGENDA, baris=ME48.baris_me48(LAP.Sumber(path_db), path_db, d, V.tz))
+        if request.args.get("frag"):
+            return render_template("me48_tabel.html", **ctx)
+        return render_template("me48.html", prev=(d - dt.timedelta(days=1)).isoformat(), nxt=(d + dt.timedelta(days=1)).isoformat(), cetak=bool(request.args.get("cetak")), **ctx)
 
     @app.route("/laporan/gambar/<jenis>/<tanggal>.png")
     def laporan_gambar(jenis, tanggal):
@@ -527,7 +551,7 @@ def create_app(cfg=None, db_path=None):
 
     @app.route("/laporan/unduh/<jenis>.pdf")
     def laporan_unduh(jenis):
-        if jenis not in ("cuaca", "alat"):
+        if jenis not in ("cuaca", "alat", "me48"):
             abort(404)
         hari, a, b = _rentang()
         r = Response(_pdf_jenis(jenis, hari), mimetype="application/pdf")
@@ -540,7 +564,7 @@ def create_app(cfg=None, db_path=None):
         hari, a, b = _rentang()
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
-            for jenis in ("cuaca", "alat"):
+            for jenis in ("cuaca", "alat", "me48"):
                 z.writestr(f"tabel_{jenis}_{a.isoformat()}_{b.isoformat()}.pdf", _pdf_jenis(jenis, hari))
         r = Response(buf.getvalue(), mimetype="application/zip")
         r.headers["Content-Disposition"] = f'attachment; filename="laporan_{a.isoformat()}_{b.isoformat()}.zip"'

@@ -1,0 +1,160 @@
+# -*- coding: utf-8 -*-
+"""
+core/me48.py - [rev 49] Pratinjau formulir LAPORAN ME 48 (satu hari UTC, 24 jam) dengan tata letak mengikuti formulir asli:
+tiap jam = blok 4 baris, sel bergabung (rowspan/colspan) sama dengan formulir, header memakai spesifikasi sel yang sama dengan data.
+Sumber: observasi + aws_data (laporan.Sumber), send_log.kode_synop (iw, iR, ix, tendensi 3/24 jam, hujan 6/24 jam), baris_alat.
+Tidak tersimpan di DB (dibiarkan kosong): derajat panas, koreksi QFF/QFE, radiasi, catatan, paraf.
+"""
+import math
+import re
+import sqlite3
+
+from core import laporan as L
+
+# (kunci, label header | None, rowspan, colspan, kelompok). Urutan = urutan sel dari kiri ke kanan pada tiap baris (sel yang tertutup rowspan dilewati).
+_LAP = lambda i, lab: [(f"l{i}j", "Jenis" if lab else None, 1, 1, 7), (f"l{i}t", "Tinggi (m)" if lab else None, 1, 1, 7), (f"l{i}o", "Banyak (okta)" if lab else None, 1, 1, 7)]
+SPEC = [
+    [("jam", "Jam\n(WIB / UTC)", 4, 1, 1), ("iw", "Data Angin (iw)", 1, 1, 2), ("vv", "Penglihatan mendatar (km)", 4, 1, 2), ("ix", "Pengenal Data Cuaca (ix)", 1, 1, 2),
+     ("derajat", "Derajat Panas (\u00b0C)", 1, 1, 3), ("kqff", "Koreksi QFF (mb)", 1, 1, 3), ("kqfe", "Koreksi QFE (mb)", 1, 1, 3),
+     ("bk", "Bola Kering (\u00b0C)", 2, 1, 4), ("td", "Titik Embun (\u00b0C)", 2, 1, 4), ("tmax", "Maksimum (\u00b0C)", 2, 1, 4),
+     ("ir", "Pengenal Data Hujan (iR)", 1, 1, 5),
+     ("cl_jenis", "Awan Rendah (Jenis)", 2, 1, 6), ("cl_arah", "Arah/Sudut Elevasi (derajat)", 2, 1, 6), ("cm_bj", "Awan Menengah (Banyak / Jenis)", 2, 1, 6),
+     ("cm_arah", "Arah (derajat)", 1, 1, 6), ("n", "Banyak Langit Tertutup Awan", 4, 1, 6)] + _LAP(1, True) +
+    [("ie", "Pengenal Data Penguapan (iE)", 2, 1, 8), ("evap", "Penguapan 24 Jam Lalu", 2, 1, 8), ("tanah", "Keadaan Tanah", 2, 1, 9), ("paraf", "Paraf", 2, 1, 10)],
+    [("dd", "Arah Angin (derajat)", 2, 1, 2), ("ww", "Keadaan Cuaca (ww)", 1, 1, 2), ("tek", "Tekanan Udara", 1, 1, 3), ("qff", "QFF (inch)", 1, 1, 3), ("qfe", "QFE (inch)", 1, 1, 3),
+     ("hujan", "Hujan Takaran Terakhir", 1, 1, 5), ("cm_tinggi", "Tinggi (m)", 1, 1, 6)] + _LAP(2, False),
+    [("w1", "Cuaca Yang Lalu 1 (W1)", 1, 1, 2), ("perub", "Perubahan Tekanan Udara", 1, 3, 3), ("bb", "Bola Basah (\u00b0C)", 2, 1, 4), ("rh", "Lembab Nisbi (%)", 2, 1, 4),
+     ("tmin", "Minimum (\u00b0C)", 2, 1, 4), ("h6", "Hujan 6 Jam Lalu (mm)", 1, 1, 5), ("cl_dasar", "Tinggi Dasar (m)", 1, 1, 6), ("cl_okta", "Banyaknya (Oktas)", 2, 1, 6),
+     ("ch_bj", "Awan Tinggi (Banyak / Jenis)", 2, 1, 6), ("ch_arah", "Arah (derajat)", 1, 1, 6)] + _LAP(3, True) +
+    [("rad", "Radiasi 24 Jam Lalu", 1, 2, 8), ("catatan", "Catatan", 2, 1, 9), ("nama", "Nama Terang", 2, 1, 10)],
+    [("ff", "Kec. Angin (knot)", 1, 1, 2), ("w2", "Cuaca Yang Lalu 2 (W2)", 1, 1, 2), ("t3", "3 Jam (mb)", 1, 1, 3), ("t24", "24 Jam (mb)", 1, 2, 3), ("h24", "Hujan 24 Jam Lalu (mm)", 1, 1, 5),
+     ("cl_puncak", "Tinggi Puncak (m)", 1, 1, 6), ("ch_tinggi", "Tinggi (m)", 1, 1, 6)] + _LAP(4, False) + [("sinar", "Lamanya Penyinaran Matahari (Jam)", 1, 2, 8)],
+]
+# (nomor, judul, jumlah kolom, kelompok) - baris judul atas, urut seperti formulir
+GRUP = [("1", "Jam", 1, 1), ("2", "Angin-Penglihatan-Keadaan Cuaca", 3, 2), ("3", "Tekanan Udara", 3, 3), ("4", "Suhu Udara \u00b7 Suhu Ekstrim", 3, 4), ("5", "Endapan", 1, 5),
+        ("6", "Perawanan", 5, 6), ("7", "Lapisan Awan", 3, 7), ("8", "Penyinaran Matahari", 2, 8), ("9", "Tanah / Catatan", 1, 9), ("10", "Observer", 1, 10)]
+LEGENDA = ("M1M1M1M1 YYGGiw IIiii iRixhVV Nddff 1snTTT 2snTdTdTd 3PoPoPo 4PPPP 5appp 6RRRtR 7wwW1W2 8NhCLCMCH 333 (1snTxTxTx) (2snTnTnTn) (5EEEiE) (SSSSS) "
+           "{(55508)(5F24F24F24F24)} (56DLDMDH) (57CDaec) (58P24P24P24) (6RRRtR) (8NsCHs) (80CHsHs)")
+
+
+def titik_embun(bk, bb, p=1008.0):
+    """Td (\u00b0C) dari bola kering/basah (psikrometer, rumus yang sama dengan laporan.rh)."""
+    if bk is None or bb is None:
+        return None
+    es = lambda t: 6.1078 * 10 ** (7.5 * t / (237.3 + t))
+    e = es(bb) - 0.00066 * (1 + 0.00115 * bb) * p * (bk - bb)
+    if e <= 0:
+        return None
+    x = math.log10(e / 6.1078)
+    return 237.3 * x / (7.5 - x)
+
+
+def _mm(rrr):
+    v = int(rrr)
+    return f"{v}" if v < 989 else ("989+" if v == 989 else ("0.0" if v == 990 else f"{(v - 990) / 10:.1f}"))
+
+
+def baca_sandi(sandi):
+    """Dict {iw, ir, ix, dd, ff, t3, t24, h6, h24} dari sandi SYNOP (yang bisa dibaca; sisanya tidak ada)."""
+    out = {}
+    if not sandi:
+        return out
+    g = sandi.replace("=", " ").split()
+    try:
+        i = g.index("AAXX")
+        yygg, pos = g[i + 1], i + 3
+    except (ValueError, IndexError):
+        return out
+    if len(yygg) == 5:
+        out["iw"] = yygg[4]
+    rest = g[pos:]
+    s1, _, s3 = " ".join(rest).partition("333")
+    s1, s3 = s1.split(), s3.split()
+    if s1 and len(s1[0]) == 5:
+        out["ir"], out["ix"] = s1[0][0], s1[0][1]
+    if len(s1) > 1 and len(s1[1]) == 5 and s1[1].isdigit():
+        out["dd"], out["ff"] = str(int(s1[1][1:3]) * 10), str(int(s1[1][3:5]))
+    for t in s1[6:]:
+        if len(t) != 5 or not t.isdigit():
+            continue
+        if t[0] == "5":
+            a, v = int(t[1]), int(t[2:]) / 10
+            out["t3"] = "0.0" if a == 4 else (f"+{v:.1f}" if a < 4 else f"-{v:.1f}")
+        elif t[0] == "6":
+            if t[4] == "1":
+                out["h6"] = _mm(t[1:4])
+            elif t[4] == "4":
+                out["h24"] = _mm(t[1:4])
+    for t in s3:
+        if len(t) == 5 and t.isdigit() and t[:2] in ("58", "59"):
+            out["t24"] = ("+" if t[:2] == "58" else "-") + f"{int(t[2:]) / 10:.1f}"
+    return out
+
+
+def tendensi(sandi):
+    """Perubahan tekanan 3 jam dari grup 5appp ('+1.5'); '' bila tidak ada."""
+    return baca_sandi(sandi).get("t3", "")
+
+
+def _sandi(path_db, tanggal):
+    con = sqlite3.connect(str(path_db), timeout=10)
+    try:
+        return {int(j[:2]): k for j, k in con.execute("SELECT jam, kode_synop FROM send_log WHERE tanggal_utc=? AND kode_synop IS NOT NULL", (tanggal,))}
+    finally:
+        con.close()
+
+
+def _bersih(x):
+    return "" if x in (L.SERING, L.TIDAK_ADA, None) else str(x)
+
+
+def _desc(v):
+    return str(v).split(" - ", 1)[1] if v and " - " in str(v) else ""
+
+
+def _nilai(h, tz, s, sandi, r):
+    """Dict kunci -> teks untuk satu jam (kosong bila belum ada data)."""
+    d = {"jam": f"{(h + tz) % 24:02d}:00\n{h:02d} UTC"}
+    k = baca_sandi(sandi)
+    d.update({x: k.get(x, "") for x in ("iw", "ir", "ix", "t3", "t24", "h6", "h24")})
+    if not s:
+        return d, {}
+    o, a = s["obs"], (s["aws"] or {})
+    bk, bb, qfe = L.angka(a.get("bk")), L.angka(a.get("bb")), L.angka(a.get("qfe"))
+    p = qfe or 1008.0
+    rh_, td = L.rh(bk, bb, p), titik_embun(bk, bb, p)
+    kd = L.kode
+    num = lambda v: "" if v is None else str(v)
+    lr, lm, lt = L.lapisan(o, "rendah"), L.lapisan(o, "menengah"), L.lapisan(o, "tinggi")
+    semua = [(l["jenis"], l["dasar"], l["jumlah"]) for l in lr + lm + lt][:4]
+    d.update({"vv": L.fn(L.angka(o.get("visibility"))), "dd": L.fn(L.angka(a.get("dd"))) or k.get("dd", ""), "ff": L.fn(L.angka(a.get("ff"))) or k.get("ff", ""),
+              "ww": "" if kd(o.get("ww")) is None else f"{kd(o.get('ww')):02d}", "w1": num(kd(o.get("w1"))), "w2": num(kd(o.get("w2"))),
+              "qff": L.f1(L.angka(a.get("qff"))), "qfe": L.f1(qfe), "bk": L.f1(bk), "bb": L.f1(bb), "td": L.f1(td), "rh": num(rh_),
+              "tmax": _bersih(r[4]), "tmin": _bersih(r[5]), "hujan": _bersih(r[6]), "n": _bersih(r[16]),
+              "cl_jenis": _bersih(r[7]), "cl_dasar": _bersih(r[8]), "cl_puncak": _bersih(r[9]), "cl_arah": _bersih(r[10]), "cl_okta": _bersih(r[11]),
+              "cm_bj": _bersih(r[12]), "cm_arah": ",".join(L._uniq(x["arah"] for x in lm)), "cm_tinggi": "/".join(L._uniq(x["dasar"] for x in lm)),
+              "ch_bj": _bersih(r[14]), "ch_arah": ",".join(L._uniq(x["arah"] for x in lt)), "ch_tinggi": "/".join(L._uniq(x["dasar"] for x in lt)),
+              "evap": _bersih(r[18]), "sinar": _bersih(r[19]), "tanah": _bersih(r[20]), "nama": s["oleh"] or "",
+              "ie": "" if kd(o.get("penguapan_ie")) is None else str(kd(o.get("penguapan_ie")))})
+    for i in range(4):
+        j, t, n = semua[i] if i < len(semua) else ("", "", "")
+        d.update({f"l{i + 1}j": j, f"l{i + 1}t": t, f"l{i + 1}o": n})
+    return d, {"ww": _desc(o.get("ww")), "w1": _desc(o.get("w1")), "w2": _desc(o.get("w2"))}
+
+
+def header():
+    """Baris judul tabel: 4 baris sel (kunci, label, rs, cs, kelompok)."""
+    return SPEC
+
+
+def baris_me48(sumber, path_db, tanggal, tz=7):
+    """24 blok: {'h', 'ada', 'sandi', 'baris': 4 daftar sel {'k','t','rs','cs','g','tip'}}."""
+    t = tanggal.strftime("%Y-%m-%d")
+    alat, sandi = {r[0]: r for r in L.baris_alat(sumber, tanggal)}, _sandi(path_db, t)
+    out = []
+    for h in range(24):
+        s = sumber.slot(t, h)
+        d, tip = _nilai(h, tz, s, sandi.get(h, ""), alat[f"{h:02d}"])
+        baris = [[{"k": k, "t": d.get(k, ""), "rs": rs, "cs": cs, "g": g, "tip": tip.get(k, "")} for k, _, rs, cs, g in row] for row in SPEC]
+        out.append({"h": h, "ada": bool(s), "sandi": sandi.get(h, ""), "baris": baris})
+    return out

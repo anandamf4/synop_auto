@@ -1,0 +1,18 @@
+/* [rev 49] formulir ME 48: tata letak mengikuti formulir asli, warna per kelompok kolom */
+.me-kertas{overflow:auto;border:1px solid var(--garis,#ccd);border-radius:10px;background:#fff;color:#111;padding:12px}
+.me-kop{display:flex;justify-content:space-between;align-items:flex-end;font:13px system-ui,sans-serif;margin-bottom:8px;min-width:1560px}.me-kop b{font-size:20px;text-decoration:underline;letter-spacing:.6px}
+table.me{border-collapse:collapse;min-width:1560px;width:100%;font:12px/1.25 ui-monospace,Consolas,monospace;color:#111;table-layout:auto}
+.me th,.me td{border:1px solid #5b6472;padding:3px 4px;text-align:center;vertical-align:middle}
+.me th{font:600 10.5px/1.2 system-ui,sans-serif;color:#1b2430}.me thead .no th{font-size:11px;padding:2px}.me thead .ju th{font-size:11.5px;padding:5px 3px}
+.me th.g1,.me td.g1{--w:#e3e8f0}.me th.g2{background:#d6e6fb}.me th.g3{background:#e6dcf7}.me th.g4{background:#fde3c8}.me th.g5{background:#cdeef2}.me th.g6{background:#d9efd2}
+.me th.g7{background:#c9ece3}.me th.g8{background:#fbf0b8}.me th.g9{background:#f9d5e2}.me th.g10{background:#dfe3ea}.me th.g1{background:#e3e8f0}
+.me tr.leg td{text-align:left;font-size:10.5px;color:#243;border:1px solid #5b6472;background:#f2f5f9;padding:4px 6px;white-space:normal}
+.me tbody tr.b1 td{border-top:2.5px solid #2b3340}
+.me td{white-space:nowrap}.me td.kosong{color:#bbb}
+.me tbody tr.zb td{background:#f7f9fc}.me tbody tr.zb td.g1{background:#e9eef6}.me td.g1{background:#eef2f8}
+.me td.k-jam{font:700 14px/1.2 ui-monospace,Consolas,monospace;white-space:pre-line;min-width:58px}.me td.k-ww,.me td.k-n,.me td.k-vv{font-weight:700;font-size:13px}
+.me td.k-nama{font:600 11.5px system-ui,sans-serif;white-space:normal;min-width:88px}.me td.k-cl_jenis,.me td.k-cm_bj,.me td.k-ch_bj,.me td.k-cl_arah{font-weight:600}
+.me td.k-w1,.me td.k-w2,.me td.k-ww{background:rgba(214,230,251,.35)}.me tr.zb td.k-w1,.me tr.zb td.k-w2,.me tr.zb td.k-ww{background:rgba(214,230,251,.55)}
+.me tr.sandi td{text-align:left;font:11.5px ui-monospace,Consolas,monospace;color:#1d2a38;background:#f4f1e6;white-space:normal;word-break:break-all;border-top:0;padding:4px 8px}
+.me tr.tgt td{background:#fff3b0!important}   /* [rev 51] seluruh blok jam target (4 baris + sandi) */
+@media print{.me,.me *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

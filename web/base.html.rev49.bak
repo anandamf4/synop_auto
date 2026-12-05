@@ -109,6 +109,26 @@ small,.redup{color:var(--redup)}
 dialog{border:1px solid var(--garis);border-radius:18px;padding:0;background:var(--kartu);color:var(--teks);box-shadow:0 24px 70px rgba(0,0,0,.4);width:min(540px,94vw)}
 dialog::backdrop{background:rgba(5,14,26,.55);backdrop-filter:blur(3px)}
 @media (max-width:640px){.nav,.merek small{display:none}.atas .dalam{gap:10px}main{padding:0 12px}}
+/* [rev 48] panel tren cuaca (form: tabel tegak per jam; dashboard: tabel datar, jam = kolom) */
+.tr-top{display:flex;gap:6px 10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}.tr-top b{font-size:13.5px;color:var(--judul)}
+.tr-tab{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:13px;font-variant-numeric:tabular-nums}
+.tr-tab th{padding:0 2px 8px;font-size:10.5px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--redup);text-align:center;border-bottom:1px solid var(--garis)}
+.tr-tab td{padding:8px 2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--garis2)}
+.tr-tab tr:last-child td{border-bottom:0}
+.tr-tab .m{font-family:var(--mono);font-weight:600}.tr-tab .jm{font:700 13px var(--mono);color:var(--judul)}.tr-tab .ww{font:700 13px var(--mono);color:var(--judul)}
+.tr-tab .sm{font-size:12px}.tr-tab .kos td{color:var(--redup);font-style:italic;font-size:12px}
+.tr-tab tr.lam td{opacity:.5}.tr-tab tr.dlm td{background:var(--biru-t)}.tr-tab tr.dlm td:first-child{box-shadow:inset 3px 0 0 var(--biru);border-radius:4px 0 0 4px}
+.tr-tab.datar th:first-child,.tr-tab.datar td:first-child{text-align:left;padding-left:8px;width:92px}.tr-tab.datar td:first-child{font-size:12px;color:var(--redup);font-weight:500;opacity:1}
+.tr-tab.datar th.lam,.tr-tab.datar td.lam{opacity:.5}.tr-tab.datar th.dlm{color:var(--biru)}.tr-tab.datar td.dlm{background:var(--biru-t)}.tr-tab.datar th.dlm,.tr-tab.datar td.dlm{border-left:0}
+.tr-tab.datar td.lam:first-child,.tr-tab.datar td.dlm:first-child{opacity:1;background:none}
+.tr-naik{color:var(--oren)}.tr-turun{color:var(--biru)}
+.tr-side{margin-top:14px;padding:12px 14px;border-radius:var(--r-s);background:var(--kartu2);border:1px solid var(--garis2)}
+.tr-ht{display:flex;gap:7px;align-items:center;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--redup);margin-bottom:8px}
+.tr-h{list-style:none;margin:0;padding:0;display:grid;gap:9px;font-size:13px;line-height:1.45}.tr-h li{display:flex;gap:8px;align-items:flex-start}.tr-h li svg{margin-top:2px;flex:none;color:var(--biru)}.tr-h li.warn svg{color:var(--kuning)}
+.tr-h li[hidden]{display:none}
+.tr-h li.live{padding-top:9px;border-top:1px dashed var(--garis);color:var(--judul);font-weight:600}
+@media (min-width:900px){.tr-wrap.datar{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px;align-items:start}.tr-wrap.datar .tr-side{margin-top:0}}
+@media (max-width:520px){.tr-tab.datar td:first-child,.tr-tab.datar th:first-child{width:70px;font-size:11px}.tr-tab{font-size:12px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 {% block kepala %}{% endblock %}
@@ -119,6 +139,21 @@ const ico=(n,k="")=>`<svg class="i ${k}" aria-hidden="true"><use href="#i-${n}"/
 /* lencana status kirim (ikon + teks) */
 const KR={sent:["terkirim","check"],failed:["GAGAL","x"],skipped:["dilewati","skip"],pending:["menunggu","clock"],running:["berjalan","loader"],macet:["macet","alert"]};
 function badgeKirim(k,macet){const key=(k==="running"&&macet)?"macet":k;const [t,i]=KR[key]||[k,"clock"];return `<span class="badge b-${key}">${ico(i,key==="running"?"putar":"")}${t}</span>`}
+/* [rev 48] panel tren: j = hasil /api/tren. mode "tegak" (form: 1 baris/jam) atau "datar" (dashboard: 1 kolom/jam). Terang = jendela W1/W2; panah = perubahan N dari jam sebelumnya. */
+function renderTren(el,j,mode){const H=j.baris,m=H.length-j.jendela,v=x=>(x==null||x==="")?"–":esc(x),datar=mode==="datar";
+ const pn=(a,b)=>{a=parseInt(a);b=parseInt(b);return(isNaN(a)||isNaN(b)||a===b)?"":b>a?'<span class="tr-naik" title="awan bertambah">▲</span>':'<span class="tr-turun" title="awan berkurang">▼</span>'};
+ const ww=b=>b.ww==null?"–":String(b.ww).padStart(2,"0"),aw=b=>[b.cl,b.cm,b.ch].map(v).join("·"),jm=(b)=>esc(b.jam.slice(0,2)),tt=b=>b.tanggal!==j.tanggal?` title="${esc(b.tanggal)}"`:"";
+ const N=(b,i)=>v(b.n)+(i?pn(H[i-1].n,b.n):"");let tab;
+ if(!datar)tab=`<table class="tr-tab"><colgroup><col style="width:13%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:15%"><col style="width:19%"><col style="width:19%"></colgroup>
+  <thead><tr><th>Jam</th><th title="Tutupan awan total (okta)">N</th><th title="Visibility (km)">Vis</th><th title="Cuaca saat pengamatan">ww</th><th title="Cuaca lalu W1/W2">W1/W2</th><th title="Jenis awan rendah / menengah / tinggi">CL/CM/CH</th><th>Tanah</th></tr></thead><tbody>`+
+  H.map((b,i)=>{const c=i>=m?"dlm":"lam";return b.ada?`<tr class="${c}"><td class="jm"${tt(b)}>${jm(b)}</td><td class="m">${N(b,i)}</td><td class="m">${v(b.vis)}</td><td class="ww">${ww(b)}</td><td class="m">${v(b.w1)}/${v(b.w2)}</td><td class="m">${aw(b)}</td><td class="sm" title="${esc(b.tanah||"")}">${v(b.tanah)}</td></tr>`:
+   `<tr class="kos ${c}"><td class="jm"${tt(b)}>${jm(b)}</td><td colspan="6">belum ada data</td></tr>`}).join("")+`</tbody></table>`;
+ else{const R=[["N (okta)",N],["Vis (km)",b=>v(b.vis)],["ww",ww],["W1/W2",b=>`${v(b.w1)}/${v(b.w2)}`],["CL/CM/CH",aw],["Tanah",b=>v(b.tanah_kode)]];
+  tab=`<table class="tr-tab datar"><thead><tr><th>Jam UTC</th>${H.map((b,i)=>`<th class="${i>=m?"dlm":"lam"}"${tt(b)}>${jm(b)}</th>`).join("")}</tr></thead><tbody>`+
+   R.map(([l,f])=>`<tr><td>${l}</td>${H.map((b,i)=>`<td class="m ${i>=m?"dlm":"lam"}">${b.ada?f(b,i):"–"}</td>`).join("")}</tr>`).join("")+`</tbody></table>`}
+ const P=(j.petunjuk||[]).map(p=>`<li class="${p.jenis}">${ico(p.jenis==="warn"?"alert":"info")}<span>${esc(p.teks)}</span></li>`).join("");
+ el.innerHTML=`<div class="tr-wrap ${datar?"datar":"tegak"}"><div><div class="tr-top"><b>${H.length} jam sebelum ${esc(j.jam)} UTC</b><span class="badge b-running">Jendela W1/W2: ${j.jendela} jam</span></div>${tab}</div>
+  <div class="tr-side"><div class="tr-ht">${ico("info")}Petunjuk</div><ul class="tr-h">${P||'<li class="kos">Belum ada data jam sebelumnya untuk dianalisis.</li>'}<li class="live" id="tr-live" hidden></li></ul></div></div>`}
 function toast(teks,jenis="info",ms=5200){const t=document.createElement("div");t.className="toast "+jenis;t.setAttribute("role",jenis==="err"?"alert":"status");
  t.innerHTML=ico(jenis==="ok"?"check":jenis==="err"?"alert":"info")+`<div>${esc(teks)}</div>`;$("#toasts").appendChild(t);setTimeout(()=>t.remove(),ms)}
 /* [rev 28] observer OPSIONAL & diingat: localStorage + cookie (cookie dibaca server untuk jejak audit) */
@@ -160,12 +195,15 @@ addEventListener("DOMContentLoaded",()=>{
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></symbol>
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5 4 4 0 0 1 17.5 18z"/></symbol>
+<symbol id="i-smoke" viewBox="0 0 24 24"><path d="M4 8c3-3 5 3 8 0s5-3 8 0M4 13c3-3 5 3 8 0s5-3 8 0M4 18c3-3 5 3 8 0s5-3 8 0"/></symbol>
+<symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8m-5 0h5v5"/></symbol>
 <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
 </defs></svg>
 <header class="atas"><div class="dalam">
  <a class="merek" href="/" aria-label="Beranda SYNOP"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 7.8 4.2 4.2 0 0 1 17.5 18z"/><path d="m11 21 1.5-3M15 21l1.5-3" stroke="#7dd3fc"/></svg></span>
   <span><b>SYNOP Otomatis</b><small>{{ stasiun }}</small></span></a>
- <nav class="nav" aria-label="Navigasi utama"><a href="/" {% block navdash %}{% endblock %}>Dashboard</a><a href="/riwayat" {% block navriwayat %}{% endblock %}>Riwayat</a></nav>
+ <nav class="nav" aria-label="Navigasi utama"><a href="/" {% block navdash %}{% endblock %}>Dashboard</a><a href="/laporan" {% block navlaporan %}{% endblock %}>Laporan</a><a href="/riwayat" {% block navriwayat %}{% endblock %}>Riwayat</a></nav>
  <span class="sp"></span>
  <span id="jam-server" class="jam" aria-live="off"></span>
  <button class="ikon-btn" id="tema" type="button" aria-label="Ganti tema terang/gelap" title="Ganti tema"><svg class="i ik-matahari"><use href="#i-sun"/></svg><svg class="i ik-bulan"><use href="#i-moon"/></svg></button>

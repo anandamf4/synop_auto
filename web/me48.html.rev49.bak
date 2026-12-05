@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% block judul %}ME 48 {{ tanggal }}{% endblock %}
+{% block navlaporan %}aria-current="page"{% endblock %}
+{% block kepala %}
+<style>
+main{max-width:none;padding:0 20px}
+.me-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.me-bar h1{margin:0 8px 0 0;font-size:20px}.me-bar .tgl{font-weight:600;min-width:130px;text-align:center}
+.me-info{color:var(--redup);font-size:13px;margin:0 0 12px}
+.me-kertas{overflow:auto;border:1px solid var(--garis);border-radius:var(--r-s);background:#fff;color:#111;padding:14px;max-height:calc(100vh - 230px)}
+.me-kop{display:flex;justify-content:space-between;align-items:flex-end;font-size:13px;margin-bottom:8px;min-width:1500px}.me-kop b{font-size:20px;text-decoration:underline;letter-spacing:.5px}
+table.me{border-collapse:collapse;min-width:1500px;width:100%;font:12px/1.25 var(--mono);color:#111}
+.me th,.me td{border:1px solid #444;padding:4px 3px;text-align:center;white-space:nowrap}
+.me thead th{background:#dbe5f1;font:600 11.5px system-ui,sans-serif;position:sticky;top:-14px;z-index:2}.me thead tr:nth-child(2) th{top:12px}
+.me thead tr:nth-child(3) th{top:36px;background:#eaf0f8;font-weight:500}
+.me td.j{font-weight:700;background:#f3f6fa}.me tr.kosong td{color:#bbb}.me tr.sandi td{text-align:left;font-size:11.5px;color:#222;background:#fafafa;white-space:normal;word-break:break-all;border-top:0}
+.me tr.blok-awal td{border-top:2px solid #444}.me td.ob{text-align:left;min-width:110px}
+@media print{@page{size:A3 landscape;margin:8mm}header,nav,.me-bar,.me-info,footer,.toast{display:none!important}main{padding:0}.me-kertas{border:0;padding:0;max-height:none;overflow:visible}.me thead th{position:static}}
+</style>
+{% endblock %}
+{% block isi %}
+<div class="me-bar">
+ <h1>LAPORAN ME 48</h1>
+ <a class="tombol kecil" href="/laporan"><svg class="i"><use href="#i-left"/></svg>Laporan</a>
+ <a class="tombol kecil" href="/laporan/me48/{{ prev }}" aria-label="Hari sebelumnya"><svg class="i"><use href="#i-left"/></svg></a>
+ <span class="tgl">{{ tanggal_teks }}</span>
+ <a class="tombol kecil" href="/laporan/me48/{{ nxt }}" aria-label="Hari berikutnya"><svg class="i"><use href="#i-right"/></svg></a>
+ <button type="button" class="kecil utama" onclick="window.print()"><svg class="i"><use href="#i-down"/></svg>Cetak / simpan PDF</button>
+</div>
+<p class="me-info">Hari UTC 00&ndash;23. Diisi dari data tersimpan (observasi, AWS Digi, sandi terkirim). Kolom yang tidak tersimpan di sistem (derajat panas, koreksi QFF/QFE, hujan 6/24 jam, pengenal iR/ix) tidak ditampilkan. Sel kosong = belum tercatat.</p>
+<div class="me-kertas">
+ <div class="me-kop"><span>TANGGAL (U.T.C): {{ tanggal_teks }}</span><b>LAPORAN ME 48</b><span>WMO ID {{ wmo }}</span></div>
+ <table class="me">
+  <thead>
+   <tr>{% for no, judul, kol in kolom %}<th colspan="{{ kol|length }}">{{ no }}</th>{% endfor %}</tr>
+   <tr>{% for no, judul, kol in kolom %}<th colspan="{{ kol|length }}">{{ judul }}</th>{% endfor %}</tr>
+   <tr>{% for no, judul, kol in kolom %}{% for n, tip in kol %}<th title="{{ tip }}">{{ n }}</th>{% endfor %}{% endfor %}</tr>
+  </thead>
+  <tbody>
+  {% for b in baris %}
+   <tr class="blok-awal{{ '' if b.ada else ' kosong' }}">{% for x in b.sel %}<td class="{{ 'j' if loop.index0 < 2 else ('ob' if loop.last else '') }}">{{ x }}</td>{% endfor %}</tr>
+   {% if b.sandi %}<tr class="sandi"><td colspan="{{ b.sel|length }}">{{ b.sandi }}</td></tr>{% endif %}
+  {% endfor %}
+  </tbody>
+ </table>
+</div>
+{% endblock %}

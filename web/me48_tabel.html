@@ -1,0 +1,19 @@
+<div class="me-kertas">
+ <div class="me-kop"><span>TANGGAL (U.T.C): {{ tanggal_teks }}</span><b>LAPORAN ME 48</b><span>WMO ID {{ wmo }}</span></div>
+ <table class="me">
+  <thead>
+   <tr class="no">{% for no, judul, n, g in grup %}<th class="g{{ g }}" colspan="{{ n }}">{{ no }}</th>{% endfor %}</tr>
+   <tr class="ju">{% for no, judul, n, g in grup %}<th class="g{{ g }}" colspan="{{ n }}">{{ judul }}</th>{% endfor %}</tr>
+   {% for row in spec %}<tr>{% for k, lab, rs, cs, g in row %}<th class="g{{ g }}" rowspan="{{ rs }}" colspan="{{ cs }}">{{ lab or '' }}</th>{% endfor %}</tr>{% endfor %}
+   <tr class="leg"><td colspan="{{ ncol }}">{{ legenda }}</td></tr>
+  </thead>
+  <tbody>
+  {% for b in baris %}
+   {% for row in b.baris %}
+   <tr class="{{ 'b1 ' if loop.first else '' }}{{ 'zb' if b.h % 2 else '' }}"{% if loop.first %} id="j{{ '%02d' % b.h }}"{% endif %}>{% for c in row %}<td class="g{{ c.g }} k-{{ c.k }}{{ ' kosong' if not b.ada else '' }}" rowspan="{{ c.rs }}" colspan="{{ c.cs }}"{% if c.tip %} title="{{ c.tip }}"{% endif %}>{{ c.t }}</td>{% endfor %}</tr>
+   {% endfor %}
+   <tr class="sandi"><td colspan="{{ ncol }}">{{ b.sandi or '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+ </table>
+</div>

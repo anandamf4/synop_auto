@@ -29,7 +29,7 @@ DINAS = {"malam2": ("Dinas Malam 2 (18-00 UTC)", 7), "pagi": ("Dinas Pagi (01-06
          "siang": ("Dinas Siang (07-12 UTC)", 19), "malam1": ("Dinas Malam 1 (13-17 UTC)", 24)}
 MATA_ARAH = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ARAH_ID = ["Utara", "Timur Laut", "Timur", "Tenggara", "Selatan", "Barat Daya", "Barat", "Barat Laut"]
-KODE_ARAH_AWAN = {1: "NE", 2: "E", 3: "SE", 4: "S", 5: "SW", 6: "W", 7: "NW", 8: "N", 9: "ALL"}   # kode WMO 0700; 0 = diam/tak ada awan
+KODE_ARAH_AWAN = {0: "Stnr", 1: "NE", 2: "E", 3: "SE", 4: "S", 5: "SW", 6: "W", 7: "NW", 8: "N", 9: "ALL"}   # kode WMO 0700; 0 = diam/tak ada awan
 SERING = "=="          # sel yang memang tidak diamati pada jam itu (seperti tulisan tangan di formulir)
 TIDAK_ADA = "\u2014"   # awan tidak ada
 JAM_HUJAN = (0, 3, 6, 9, 12, 15, 18, 21)    # curah hujan diisi tiap 3 jam
@@ -182,19 +182,58 @@ def baris_cuaca(sumber, tanggal_wib, tz=7):
     return out
 
 
-def _arah_elev(arah, elev):
-    a = KODE_ARAH_AWAN.get(kode(arah) or 0, "")
-    m = re.search(r"(\d+)\s*\u00ba", str(elev or ""))
-    return "/".join(p for p in (a, m.group(1) if m else "") if p) or TIDAK_ADA
+# [rev 49] lapisan awan: (kunci jenis, dasar, puncak, arah, elevasi, jumlah per lapisan) per lapisan di form
+_LAPIS = {"rendah": [("awan_rendah_jenis", "cloud_low_base_1", "cloud_low_peak_1", "cloud_arah_awan_rendah", "cloud_elevation_1_angle_ec", "awan_rendah_jumlah"),
+                     ("awan_rendah_2_jenis", "cloud_low_base_2", "cloud_low_peak_2", "cloud_arah_2", "cloud_elevation_2_angle_ec", "awan_rendah_2_jumlah"),
+                     ("awan_rendah_3_jenis", "cloud_low_base_3", None, "cloud_arah_3", None, "awan_rendah_3_jumlah")],
+          "menengah": [("awan_menengah_jenis_1", "cloud_med_base_1", None, "cloud_arah_menengah_1", None, "awan_menengah_jumlah_1"),
+                       ("awan_menengah_jenis_2", "cloud_med_base_2", None, "cloud_arah_menengah_2", None, "awan_menengah_jumlah_2")],
+          "tinggi": [("awan_tinggi_jenis", "cloud_high_base_1", None, "cloud_arah_tinggi", None, "awan_tinggi_jumlah"),
+                     ("awan_tinggi_2_jenis", "cloud_high_base_2", None, "cloud_arah_tinggi_2", None, "awan_tinggi_2_jumlah")]}
+_TOTAL = {"rendah": "cloud_low_cover_oktas", "menengah": "cloud_med_cover_oktas", "tinggi": "cloud_high_cover_oktas"}
 
 
-def _arah_tinggi(arah, tinggi):
-    return "/".join(p for p in (KODE_ARAH_AWAN.get(kode(arah) or 0, ""), fn(angka(tinggi))) if p) or TIDAK_ADA
+def lapisan(o, tingkat):
+    """Daftar lapisan terisi ('jenis' singkatan, 'dasar', 'puncak', 'arah' label|None, 'elev' angka-teks, 'jumlah' okta lapisan) untuk tingkat rendah/menengah/tinggi."""
+    out = []
+    for kj, kd, kp, ka, ke, kn in _LAPIS[tingkat]:
+        j = singkat(o.get(kj))
+        if not j:
+            continue
+        ca = kode(o.get(ka))
+        m = re.search(r"(\d+)\s*\u00ba", str(o.get(ke) or "")) if ke else None
+        n = kode(o.get(kn))
+        out.append({"jenis": j, "dasar": fn(angka(o.get(kd))), "puncak": fn(angka(o.get(kp))) if kp else "", "arah": KODE_ARAH_AWAN.get(ca) if ca is not None else None,
+                    "elev": m.group(1) if m else "", "jumlah": "" if n is None else str(n)})
+    return out
 
 
-def _jumlah_jenis(jumlah, jenis):
-    n, j = kode(jumlah), singkat(jenis)
-    return f"{n}/{j}" if (n and j) else TIDAK_ADA
+def _uniq(xs):
+    return list(dict.fromkeys(x for x in xs if x))
+
+
+def _arah_ke(arah, kedua):
+    """'Arah/nilai' satu lapisan: arah 0 = Stnr; sisi kosong ditulis '-' (Stnr/-, Stnr/12, NE/-); tidak ada keduanya = TIDAK_ADA."""
+    k = kode(arah)
+    a = KODE_ARAH_AWAN.get(k, "") if k is not None else ""
+    if not a and not kedua:
+        return TIDAK_ADA
+    return f"{a or '-'}/{kedua or '-'}"
+
+
+def arah_nilai(lap, kunci):
+    """[rev 49] Gabungan banyak lapisan: arah berbeda dipisah koma, nilai berbeda dipisah '/': Stnr/45/30 (elevasi), Stnr/3000/4500 (tinggi)."""
+    arah, nil = _uniq(l["arah"] for l in lap), _uniq(l[kunci] for l in lap)
+    if not arah and not nil:
+        return TIDAK_ADA
+    return ",".join(arah or ["-"]) + "/" + ("/".join(nil) if nil else "-")
+
+
+def jumlah_jenis(total, lap):
+    """Okta TOTAL tingkat itu / singkatan jenis semua lapisan (6/AcAs, 3/CcCi)."""
+    n = kode(total)
+    n = lap[0]["jumlah"] if (n is None and lap and lap[0]["jumlah"] != "") else n
+    return f"{n}/{''.join(l['jenis'] for l in lap)}" if (n not in (None, "") and lap) else TIDAK_ADA
 
 
 def baris_alat(sumber, tanggal_utc):
@@ -220,20 +259,20 @@ def baris_alat(sumber, tanggal_utc):
             if h in JAM_HUJAN:
                 hujan = angka(o.get("hujan_override_mm")) if o.get("hujan_override_aktif") is True else angka(a.get("hujan"))
                 r[6] = fn(hujan) if hujan is not None else ""
-            jenis = singkat(o.get("awan_rendah_jenis"))
-            if jenis:
-                r[7], r[8] = jenis, fn(angka(o.get("cloud_low_base_1")))
-                r[9] = fn(angka(o.get("cloud_low_peak_1"))) or TIDAK_ADA
-                r[10] = _arah_elev(o.get("cloud_arah_awan_rendah"), o.get("cloud_elevation_1_angle_ec"))
-                n_ = kode(o.get("awan_rendah_jumlah"))
-                n_ = kode(o.get("cloud_low_cover_oktas")) if n_ is None else n_
+            lr, lm, lt = lapisan(o, "rendah"), lapisan(o, "menengah"), lapisan(o, "tinggi")   # [rev 49] semua lapisan
+            if lr:
+                r[7], r[8] = "".join(l["jenis"] for l in lr), "/".join(_uniq(l["dasar"] for l in lr))
+                r[9] = "/".join(_uniq(l["puncak"] for l in lr)) or TIDAK_ADA
+                r[10] = arah_nilai(lr, "elev")
+                n_ = kode(o.get("cloud_low_cover_oktas"))   # okta TOTAL awan rendah (NCL), bukan per jenis
+                n_ = (kode(lr[0]["jumlah"]) if lr[0]["jumlah"] else None) if n_ is None else n_
                 r[11] = "" if n_ is None else str(n_)
             else:
                 r[7:12] = [TIDAK_ADA] * 5
-            r[12] = _jumlah_jenis(o.get("awan_menengah_jumlah_1") or o.get("cloud_med_cover_oktas"), o.get("awan_menengah_jenis_1"))
-            r[13] = _arah_tinggi(o.get("cloud_arah_menengah_1"), o.get("cloud_med_base_1")) if r[12] != TIDAK_ADA else TIDAK_ADA
-            r[14] = _jumlah_jenis(o.get("awan_tinggi_jumlah") or o.get("cloud_high_cover_oktas"), o.get("awan_tinggi_jenis"))
-            r[15] = _arah_tinggi(o.get("cloud_arah_tinggi"), o.get("cloud_high_base_1")) if r[14] != TIDAK_ADA else TIDAK_ADA
+            r[12] = jumlah_jenis(o.get("cloud_med_cover_oktas"), lm)
+            r[13] = arah_nilai(lm, "dasar") if lm else TIDAK_ADA
+            r[14] = jumlah_jenis(o.get("cloud_high_cover_oktas"), lt)
+            r[15] = arah_nilai(lt, "dasar") if lt else TIDAK_ADA
             ok = kode(o.get("cloud_cover_oktas_m"))
             r[16] = "" if ok is None else str(ok)
             if h == JAM_HARIAN:
@@ -271,8 +310,11 @@ class _K:
         k = self.k
         self.d.rectangle([x0 * k, y0 * k, x1 * k - 1, y1 * k - 1], fill=isi, outline="black" if garis else None, width=max(1, int(round(garis * k))))
 
-    def teks(self, cx, cy, s, ukuran, tebal=False, rata="m", warna="black"):
+    def teks(self, cx, cy, s, ukuran, tebal=False, rata="m", warna="black", lebar=None):
         baris = str(s).split("\n")
+        if lebar:   # [rev 49] kecilkan font (min 8) sampai baris terpanjang muat di sel
+            while ukuran > 8 and max(_font(ukuran * self.k, tebal).getlength(b) for b in baris) > (lebar - 6) * self.k:
+                ukuran -= 0.5
         f = _font(ukuran * self.k, tebal)
         lh = ukuran * self.k * 1.2
         y = cy * self.k - lh * (len(baris) - 1) / 2
@@ -329,9 +371,9 @@ def gambar_cuaca(tanggal_wib, baris, kop=None, sampai_jam=24, lebar=1000):
 # kolom Tabel Taman Alat: (judul grup | None, [(judul kolom, lebar)]) ; grup None = kolom menyatu setinggi 2 baris header
 _ALAT = [(None, [("JAM\n(UTC)", 46)]), (None, [("VISIBILITY\n(Meter)", 78)]),
          ("SUHU / TEMP  (\u00b0C)", [("BK", 62), ("BB", 62), ("T-MAX", 62), ("T-MIN", 62)]), (None, [("HUJAN\n(mm)", 66)]),
-         ("AWAN RENDAH (CL)", [("Jenis", 70), ("Tinggi\nDasar", 74), ("Tinggi\nPuncak", 74), ("Arah /\nelevasi", 84), ("Banyak\nnya", 66)]),
-         ("AWAN MENENGAH (CM)", [("Banyaknya /\nJenis", 104), ("Arah /\nTinggi", 112)]),
-         ("AWAN TINGGI (CH)", [("Banyaknya /\nJenis", 104), ("Arah /\nTinggi", 112)]),
+         ("AWAN RENDAH (CL)", [("Jenis", 96), ("Tinggi\nDasar", 92), ("Tinggi\nPuncak", 92), ("Arah /\nElevasi", 108), ("Banyak\nnya", 66)]),
+         ("AWAN MENENGAH (CM)", [("Banyaknya /\nJenis", 116), ("Arah /\nTinggi", 132)]),
+         ("AWAN TINGGI (CH)", [("Banyaknya /\nJenis", 116), ("Arah /\nTinggi", 132)]),
          (None, [("BAGIAN\nLANGIT\nTERTUTUP\nAWAN", 84)]), ("PENGUAPAN", [("Dibaca", 66), ("Di Kurang/\nTambah", 82)]),
          (None, [("MATA-\nHARI", 62)]), (None, [("KEADA\nAN\nTANAH", 62)]), (None, [("NAMA OBS", 84)])]
 
@@ -362,7 +404,7 @@ def gambar_alat(tanggal_utc, baris, lebar=1500):
         y0 = TOP + G + S + j * BR
         for i in range(22):
             c.kotak(x[i], y0, x[i + 1], y0 + BR, "white", 1)
-            c.teks((x[i] + x[i + 1]) / 2, y0 + BR / 2, r[i], 17 if len(r[i]) < 9 else 14, i == 0)
+            c.teks((x[i] + x[i + 1]) / 2, y0 + BR / 2, r[i], 17, i == 0, lebar=x[i + 1] - x[i])
     c.kotak(0, TOP, W, TOP + G + S + 24 * BR, None, 3)
     return c.im
 

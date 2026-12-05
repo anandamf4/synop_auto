@@ -127,6 +127,12 @@
   </div>
 </section>
 
+<section class="kartu" aria-label="Tren cuaca jam sebelumnya">
+  <div class="bar"><h2 style="margin:0;display:flex;gap:8px;align-items:center"><svg class="i"><use href="#i-trend"/></svg>Tren cuaca sebelum jam (UTC)</h2>
+   <select id="tren-jam" aria-label="Jam yang akan diisi (UTC)"></select><span class="sp"></span>
+   <span class="aksi-tren"><a class="tombol kecil" id="tren-me48" href="#"><svg class="i"><use href="#i-list"/></svg>Pratinjau ME 48</a><a class="tombol kecil" id="tren-buka" href="#"><svg class="i"><use href="#i-edit"/></svg>Buka form</a></span></div>
+  <div id="tren" style="margin-top:14px"></div>
+</section>
 <div class="chips" id="chips" role="group" aria-label="Filter daftar jam"></div>
 
 <div class="kartu tw"><table id="tbl">
@@ -234,7 +240,14 @@ function render(j){
  $$("[data-reset]").forEach(e=>e.onclick=()=>bukaReset(e.dataset.reset,e.dataset.st));
  $$("[data-jadwal]").forEach(e=>e.onclick=()=>bukaJadwal(e.dataset.jadwal));
  $("#jadwal-ringkas").textContent=teksMenit(j.jadwal_default).replace(" jam observasi","");
+ segarkanTren(j);
 }
+/* [rev 47] tren 6 jam sebelum jam terpilih; bawaan = jam "sekarang" (atau jam kosong pertama) */
+let TREN_TGL=null;
+async function muatTrenDash(){const jam=$("#tren-jam").value;$("#tren-buka").href=`/form/${tanggal}/${jam}`;$("#tren-me48").href=`/laporan/me48/${tanggal}#j${jam.slice(0,2)}`;
+ try{const r=await fetch(`/api/tren/${tanggal}/${jam}`);if(!r.ok)throw 0;renderTren($("#tren"),await r.json(),"datar")}catch(x){$("#tren").textContent="Tren tidak dapat dimuat."}}
+function segarkanTren(j){const s=$("#tren-jam"),B=j.baris;if(!s.options.length){s.innerHTML=B.map(b=>`<option>${b.jam}</option>`).join("");s.onchange=muatTrenDash}
+ if(TREN_TGL!==j.tanggal){TREN_TGL=j.tanggal;s.value=(B.find(b=>b.sekarang)||B.find(b=>b.level==="kosong")||B[0]).jam;muatTrenDash()}}
 async function muat(paksa){
  const r=await fetch("/api/status?tanggal="+tanggal);if(r.status===401){location.href="/login";return}if(!r.ok)return;
  const t=await r.text();

@@ -161,7 +161,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     check("rentang dibalik tetap jalan; >93 hari ditolak", c.get("/laporan/unduh/alat.pdf?dari=2024-06-03&sampai=2024-06-01").status_code == 200 and c.get("/laporan/unduh/alat.pdf?dari=2024-01-01&sampai=2024-12-31").status_code == 400)
     import zipfile
     z = c.get("/laporan/unduh.zip?dari=2024-06-01&sampai=2024-06-01")
-    check("unduh ZIP berisi 2 PDF", z.status_code == 200 and sorted(zipfile.ZipFile(io.BytesIO(z.data)).namelist()) == ["tabel_alat_2024-06-01_2024-06-01.pdf", "tabel_cuaca_2024-06-01_2024-06-01.pdf"])
+    check("unduh ZIP berisi 3 PDF (alat, cuaca, ME 48)", z.status_code == 200 and sorted(zipfile.ZipFile(io.BytesIO(z.data)).namelist()) == ["tabel_alat_2024-06-01_2024-06-01.pdf", "tabel_cuaca_2024-06-01_2024-06-01.pdf", "tabel_me48_2024-06-01_2024-06-01.pdf"])
     inf = c.get("/api/laporan/info?tanggal=2024-06-01").get_json()
     check("info: 24 flag; cuaca terisi 24, alat terisi 17 (jam UTC 0-17 hari itu)", len(inf["cuaca"]) == 24 and sum(inf["cuaca"]) == 24 and len(inf["alat"]) == 24 and sum(inf["alat"]) == 18, (sum(inf["cuaca"]), sum(inf["alat"])))
 

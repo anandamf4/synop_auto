@@ -54,8 +54,10 @@ TUJUAN FILE INI
 ================================================================================
 1. STATUS SAAT INI (PERBARUI SETIAP SESI)
 ================================================================================
-  Revisi catatan      : 46
-  Terakhir diperbarui : 2026-11-26
+  Revisi catatan      : 53
+  Terakhir diperbarui : 2026-12-05
+  Perubahan terakhir  : Rev 53 - judul kolom QFF/QFE ME 48 menjadi inch;
+                        data dan logika tidak diubah.
   Tahap selesai       : A0, F0.1-F0.5, F1.1-F1.9 (lulus dry-run di web asli),
                         F3.4 (rev 18: 24 dari 24 sandi 14 Nov 2026 sesuai, 0 bermasalah),
                         F1.10 (rev 19: aturan QC konsistensi di core/qc.py; 39 tes lulus),
@@ -1993,6 +1995,8 @@ FASE 4 - DASHBOARD, DISTRIBUSI, STABILISASI
       pengeditan Excel -> ada penyalinan antar tanggal (F2.8).
   K12 (2026-11-22, pengguna) Observer di form/dashboard OPSIONAL dan diingat; tidak boleh memaksa memilih ulang tiap edit.
   K18 (2026-11-24, pengguna+AI) Galat satu field/klik tidak boleh langsung membuat jam gagal: LANGKAH diulang di halaman yang sama dulu
+  K19 (2026-12-05, pengguna) Judul kolom tekanan QFF dan QFE di ME 48 memakai
+      satuan inch; hanya label yang berubah, nilai/data dan logika tetap.
       (runtime.max_field_attempts), baru tangga per jam rev 30. Peta field = DATA di core/fields.py (bukan bot/fields.py); fungsi lama dipertahankan
       sebagai pembungkus (zero-loss). Sesi/jendela mati tidak diulang di tingkat langkah (dilempar ke recovery).
   K17 (2026-11-23, AI) Jadwal pengiriman disimpan di DB (bukan config.yaml) agar bot membacanya langsung tanpa restart; batas 'sebelum'
@@ -2357,6 +2361,76 @@ FASE 4 - DASHBOARD, DISTRIBUSI, STABILISASI
                DISALIN. Font Arial (Windows) / Liberation / DejaVu. PDF ditulis dengan penulis PDF minimal (tanpa pustaka baru; Pillow sudah ada di requirements).
                TES: python tests/test_laporan.py (41 pemeriksaan, offline; Telegram dipalsukan). BELUM teruji di Chrome/Windows asli & Telegram asli. Uji manual: buka Laporan -> pratinjau -> unduh PDF; kirim dinas
                ke grup. Berikutnya: build_exe.bat ulang (app.py, core/ dan web/ ada di paket).
+  [2026-12-04] Rev 47 - FORM & DASHBOARD: PANEL TREN CUACA, SALIN DARI JAM SETELAHNYA, 3 TEMPLATE CEPAT BARU. (Permintaan pengguna; V7SATU.py TIDAK diubah.)
+               (1) TREN: pengamat tak perlu lagi bolak-balik ke Laporan. FILE BARU core/tren.py (+ rute GET /api/tren/<tanggal>/<jam> di app.py): 6 jam sebelum slot (lintas tengah malam), tiap jam memuat
+               N (okta), visibility, ww, W1/W2, CL/CM/CH, hujan (override pengamat bila aktif, selain itu aws_data rev 45), keadaan tanah. JENDELA W1/W2 mengikuti B-WKT3: 00/06/12/18 UTC = 6 jam, 03/09/15/21 = 3 jam,
+               jam lain = 1 jam; baris di dalam jendela disorot, sisanya redup. Jam tanpa data -> 'belum ada data' + peringatan 'tren tidak lengkap'. PETUNJUK (hanya KANDIDAT, tak pernah mengisi form otomatis):
+               (a) fenomena dalam jendela dari kode ww (95-99/91-94/17/29 petir=W9; 80-90 shower=8; 60-69 hujan=6; 50-59 drizzle=5; 40-49,10-12,04,05 kabut/haze=4; 20-29 = kejadian SEJAM LALU: 20=5, 21=6, 25=8, 28=4, 29=9)
+               -> 'kandidat W1/W2' (W1>=W2; bila hanya satu fenomena, W2 = kode awan jendela: <=4 okta sepanjang = 0, >=5 sepanjang = 2, campur = 1); (b) jam lalu petir -> saran ww 91/92 (hujan) atau 29 (tak hujan);
+               jam lalu hujan -> saran ww 21/25/20 bila kini berhenti; (c) perubahan N jam lalu -> jam sebelumnya. (d) LANGSUNG di form: saat kolom tutupan awan diisi dibandingkan dengan N jam lalu: berkurang -> ww 01 (cloud dissolving),
+               bertambah -> ww 03, tetap -> ww 02 ('bila tanpa fenomena lain'). TAMPILAN: web/base.html (renderTren + CSS + 3 ikon baru cloud/smoke/trend) dipakai dua tempat: form.html (kartu 'Tren cuaca sebelumnya' di sisi kanan;
+               pada layar <=1020 px tampil DI ATAS form, bisa dilipat) dan dashboard.html (kartu 'Tren cuaca sebelum jam' + pilih jam UTC; bawaan = jam 'sekarang' atau jam kosong pertama; tombol 'Buka form jam ini').
+               (2) SALIN DARI JAM SETELAHNYA: tombol baru 'Salin dari HH UTC' (jam berikutnya) di samping tombol salin lama, untuk koreksi/cor jam lama sebelum jam yang sudah terkirim. /api/salin menerima ?arah=sesudah
+               (tanpa arah = perilaku lama). Aturan sama: override hujan, penguapan, radiasi, penyinaran TIDAK ikut disalin; 404 bila jam setelahnya kosong; disalin lewat terapkanData (satu klik, tanpa dobel klik).
+               (3) TEMPLATE CEPAT: 'Cerah (0 okta)' dan 'Hujan ringan (cuaca saja)' DIHAPUS; diganti 3 tombol sesuai spesifikasi pengguna. BERAWAN: vis 10, ww 02, W1/W2 2/2, N 7 okta; rendah Sc(6) CL5 3 okta dasar 450 m stnr;
+               menengah As(4) CM1 4 okta 3000 m stnr; tinggi Ci(0) CH1 1 okta 9000 m stnr; tanah 0 kering. ASAP: vis 1, ww 04, W1/W2 4/4, N '/', tanah 0 kering (tanpa isian awan). HUJAN RINGAN: vis 5, ww 61, W1/W2 6/6, N 8 okta;
+               rendah Sc(6) CL5 5 okta 450 m stnr; menengah As(4) CM1 8 okta 3000 m stnr; tinggi CH '/' saja; tanah 2 basah. Template kini menimpa SELURUH isian cuaca (kolom lain dikosongkan agar sisa awan tak tertinggal);
+               yang dipertahankan: hujan override, penguapan, radiasi, penyinaran, vertical_visibility. Ketiganya lolos validator tanpa ERROR (diuji di jsdom, UI nyata).
+               TES: tests/test_tren.py (26 pemeriksaan: fungsi murni, /api/tren, aws_data/override, lintas tengah malam, salin arah=sesudah, 3 template + petunjuk langsung di jsdom) + tests/js/tren_jsdom.js. Tes lama tetap lulus
+               (app 112, form 21, form_salin 7, laporan 41, obsdb 8, panel 59, pantau 16, qc 37, sandi 32, validator 45, notify 33; tes bot butuh selenium -> tak dijalankan, V7SATU.py tak disentuh).
+               BELUM teruji di Chrome/HP asli. ASUMSI yang bisa disesuaikan: pemetaan ww -> kode W di core/tren.py (_W_20 dan kode_w) dan kata-kata petunjuk. KETERBATASAN: tren hanya sebanyak data yang tersimpan di DB
+               (jam yang belum diisi/diimpor tampil kosong); hujan 3-jaman AWS hanya ada bila aws_data terisi (rev 45). Berikutnya: build_exe.bat ulang (core/, web/, app.py ada di paket); uji manual: buka form jam 06 UTC -> cek panel tren,
+               klik tiap template, klik 'Salin dari <jam berikutnya>'.
+  [2026-12-05] Rev 48 - TAMPILAN TREN DIRAPIKAN, TATA LETAK FORM, LAPORAN (Stnr, Elevasi, urutan tab), PRATINJAU ME 48. (V7SATU.py TIDAK diubah.)
+               (1) TABEL TREN (web/base.html renderTren(el, j, mode)): di-redesign. Hujan DIHAPUS dari tampilan (sudah terwakili ww & W1/W2; API tetap mengirim 'hujan'). Mode 'tegak' (form, 1 baris/jam): kolom Jam | N | Vis | ww | W1/W2 |
+               CL·CM·CH | Tanah (teks), judul kolom ber-tooltip, baris jendela W1/W2 disorot + aksen biru kiri, baris di luar jendela redup, panah N naik/turun. Mode 'datar' (dashboard, jam = kolom): baris N/Vis/ww/W1W2/CL·CM·CH/Tanah(kode);
+               di layar >=900 px tabel di kiri + panel 'Petunjuk' di kanan (tak ada ruang kosong), di HP ditumpuk. Panel Petunjuk (info/peringatan + petunjuk langsung N) kini kartu tersendiri. API /api/tren menambah 'tanah_kode'.
+               (2) FORM: (a) bilah Simpan di desktop hanya selebar kolom form (margin-kanan 376px) -> tak lagi menutupi kartu tren; (b) kolom kanan = flex dengan jarak 16px antar kartu (tren, pemeriksaan), lebar 360px;
+               (c) HP: satu kolom, semua jarak antar kartu seragam 16px (sebelumnya 32px di antara penguapan-pemeriksaan: gap grid + margin dobel), tren di atas form; bilah Simpan di HP diringkas (tombol Hapus = ikon saja).
+               (3) LAPORAN TAMAN ALAT: judul 'Arah / Elevasi'; arah awan 0 kini tertulis 'Stnr': 'Stnr/-' (tanpa elevasi), 'Stnr/12' (elevasi 12), arah lain tanpa elevasi 'NE/-'; kolom Arah/Tinggi menengah-tinggi juga: 'Stnr/3000'.
+               Urutan tab/tombol: Taman Alat di kiri (pertama) & jadi bawaan, lalu Tabel Cuaca.
+               (4) ME 48: FILE BARU core/me48.py + web/me48.html + rute GET /laporan/me48/<tanggal-UTC>; tombol 'Pratinjau lengkap ME 48' di halaman Laporan (mengikuti tanggal pager). Tabel 24 jam bernomor kolom seperti formulir (jam UTC/WIB;
+               dd ff VV ww W1 W2; QFF QFE tendensi 3 jam dari grup 5appp sandi; BK BB Td RH; Maks/Min; hujan; N; awan rendah/menengah/tinggi; penguapan/penyinaran; tanah; observer) + baris sandi terkirim di bawah tiap jam. Tombol 'Cetak / simpan PDF'
+               (print CSS A3 landscape). TIDAK ditampilkan (tak tersimpan di DB): derajat panas, koreksi QFF/QFE, hujan 6/24 jam, pengenal iR/ix. ME 38: BELUM dibuat - menunggu contoh formulir/PDF ME 38 dari pengguna (hanya ME 48 yang dilampirkan).
+               TES: tests/test_rev48.py (14 pemeriksaan) + tests/test_tren.py (26, selektor tabel baru) lulus; tes lama (app 112, laporan 41, form 21, form_salin 7) tetap lulus. Tampilan diperiksa lewat screenshot Chromium (desktop 1440 & HP 390).
+               Berikutnya: build_exe.bat ulang; uji manual di Chrome/HP asli; kirim contoh ME 38.
+  [2026-12-05] Rev 49 - ME 48 SEJAJAR DI LAPORAN + MENGIKUTI FORMULIR ASLI, AWAN MULTI-LAPISAN DI TAMAN ALAT, TOMBOL PRATINJAU ME 48. (V7SATU.py TIDAK diubah; 'ME 38' = salah ketik pengguna, tidak ada.)
+               (1) LAPORAN: ME 48 kini TAB ketiga sejajar 'Taman Alat | Tabel Cuaca | ME 48' (bukan tombol di baris unduh). Tab ME 48 memuat tabel lewat GET /laporan/me48/<tgl>?frag=1 (hanya tabel) + tombol 'Layar penuh' dan
+               'Cetak / simpan PDF' (?cetak=1 membuka dialog cetak, A3 landscape). Halaman penuh /laporan/me48/<tgl> tetap ada. CSS di web/static/me48.css.
+               (2) TOMBOL PRATINJAU ME 48 di kotak tren cuaca: form ('Pratinjau lengkap ME 48', langsung ke jam yang sedang diisi lewat #jHH) dan dashboard (di samping 'Buka form').
+               (3) TAMAN ALAT MULTI-LAPISAN (core/laporan.py lapisan(), arah_nilai(), jumlah_jenis()): jenis awan rendah semua lapisan digabung (CbCuSc); tinggi dasar & puncak digabung per lapisan, nilai kembar disatukan (420/450, 6000/2500);
+               arah/elevasi: arah berbeda dipisah koma, elevasi berbeda dipisah '/' (Stnr/45/30; Stnr/- bila tanpa elevasi); banyaknya awan rendah = okta TOTAL (NCL, cloud_low_cover_oktas), bukan jumlah satu jenis; awan menengah/tinggi
+               'okta total/jenis semua lapisan' (6/AcAs, 3/CcCi) dan arah/tinggi dasar (Stnr/3000/3200). Teks gambar kini mengecil otomatis sampai muat di sel (min 8) dan kolom awan dilebarkan. ASUMSI: nilai yang sama antar lapisan
+               digabung jadi satu (contoh pengguna '420/450' untuk dasar 420,450,450); bila ingin per lapisan apa adanya, ubah _uniq di laporan.py.
+               (4) ME 48 DIDESAIN ULANG mengikuti formulir asli (core/me48.py SPEC + web/me48_tabel.html): tiap jam = blok 4 baris dengan sel bergabung sama seperti formulir (jam, angin/penglihatan/cuaca, tekanan + perubahan 3/24 jam,
+               suhu udara + ekstrim, endapan, perawanan [rendah/menengah/tinggi, arah, N], lapisan awan 4 baris, penyinaran, tanah/catatan, observer); header memakai spesifikasi sel yang sama dengan data; baris legenda M1M1M1M1... dan
+               baris sandi terkirim di bawah tiap jam. Warna per kelompok kolom (10 warna), zebra per jam, ww/W1/W2/N ditebalkan, sorot jam target. Dari sandi dibaca: iw, iR, ix, dd/ff (cadangan bila AWS kosong), 5appp (3 jam),
+               58/59 (24 jam), 6RRRtR (hujan 6/24 jam). 4 baris 'Lapisan Awan' = 4 lapisan pertama berurutan rendah->menengah->tinggi (bila >4 lapisan, sisanya tak tampil di blok itu). Kosong (tak tersimpan): derajat panas, koreksi
+               QFF/QFE, radiasi, catatan, paraf.
+               TES: tests/test_rev49.py (18) + test_rev48 (14) + test_tren (26) + tes lama (app 112, laporan 41, form 21, form_salin 7) lulus. Tampilan diperiksa dengan screenshot Chromium (data nyata synop_1.db).
+               Berikutnya: build_exe.bat ulang; uji manual di Chrome/HP asli.
+  [2026-12-05] Rev 50 - ME 48: TOMBOL KEMBALI FLEKSIBEL. web/me48.html: tombol di kiri-atas kini kembali ke halaman ASAL: Dashboard (tanggal yang sama), Form jam tertentu ('Form 06:00 UTC') atau Laporan.
+               Asal dibaca dari document.referrer (satu situs, bukan halaman ME 48) dan disimpan di sessionStorage per tab, sehingga tetap benar setelah pindah hari (< >) di ME 48; tanpa asal = Laporan.
+               Diuji di Chromium: dashboard -> ME 48 -> hari berikutnya -> kembali = dashboard; form -> idem = form; tab ME 48 di Laporan -> Layar penuh = Laporan. tests/test_rev49.py +1 pemeriksaan (19).
+  [2026-12-05] Rev 51 - ME 48 HALAMAN PENUH: POSISI JAM TARGET & BILAH ALAT MENEMPEL. (1) Dibuka dari form/dashboard dengan #jHH: sebelumnya browser menempelkan jam itu di ujung atas (tertutup header, jam-jam sebelumnya tak terlihat).
+               Kini jam target diletakkan di DASAR layar (JS: baris sandi blok jam itu sejajar dasar viewport, sisa 16 px) sehingga jam-jam sebelumnya (tren) terlihat di atasnya; SELURUH blok (4 baris + sandi) disorot kuning (kelas tgt,
+               sebelumnya hanya sel rowspan yang kuning). Tanpa #jHH (dari tab Laporan) tetap dari atas. (2) Bilah alat (Kembali, < tanggal >, Cetak) menempel di bawah header saat di-scroll (position:sticky; top = tinggi header, dihitung JS
+               --atas-h), jadi tombol kembali selalu terjangkau tanpa scroll ke atas; gaya kartu translucent + blur, z-index di bawah header. Diuji Chromium desktop 1280 & HP 390 (blok target di dasar, tombol kembali tetap di y=71 setelah scroll jauh).
+  [2026-12-05] Rev 52 - ME 48 DIISI LENGKAP + UNDUH PDF/ZIP, KOTAK TANGGAL, PENANDA MEMUAT, RENTANG MULAI DARI TANGGAL AWAL. (V7SATU.py TIDAK diubah.)
+               (1) UNDUH: tombol 'ME 48 (PDF)' di baris unduh (seragam dengan Taman Alat & Tabel Cuaca); tombol Cetak di kanan-atas tab ME 48 dihapus (tinggal 'Layar penuh'); ZIP = 'Ketiganya' (cuaca, alat, me48).
+               PDF ME 48 = 4 halaman/hari, 6 jam/halaman seperti formulir asli (core/me48.py halaman(): sel digambar dari SPEC yang sama dengan tampilan web, A4 landscape; rute /laporan/unduh/me48.pdf; ~2 dtk/hari).
+               Tombol unduh memakai fetch: tampil 'Menyiapkan...' + spinner sampai file siap, lalu unduh otomatis (toast bila gagal).
+               (2) ISI DATA ME 48 - sumber berurutan: database (observasi + aws_data) lebih dulu, CADANGAN = sandi SYNOP terkirim (send_log.kode_synop). PENTING: synop_1.db yang diunggah BELUM punya tabel aws_data (bot rev 45 belum berjalan/terbangun)
+               -> QFF/QFE/BK/BB/dd/ff/hujan AWS baru muncul sesudah bot rev 45+ mengisi data; sampai itu ME 48 memakai sandi: BK (1snTTT), Td (2snTdTdTd), QFE (3PoPoPoPo), QFF (4PPPP), dd/ff (Nddff), Tmax/Tmin (seksi 333 jam 12/00),
+               tendensi 3 jam (5appp) & 24 jam (58/59), hujan 3 jam (6RRR7), 6 jam (6RRR1), 24 jam (6RRR4 / 7RRRR). Titik embun & lembab nisbi: dari BK+BB (psikrometer, cocok dg BMKG Satu: 32/27 -> Td 25.3, RH 68) bila BB ada di aws_data;
+               bila tidak, Td dari sandi dan RH dihitung dari BK & Td. BOLA BASAH hanya ada dari aws_data (tidak ada di sandi). HUJAN: 3 jam (jam 00,03,...,21) = override pengamat bila aktif, selain itu hujan_mm AWS, cadangan sandi;
+               6 jam (00/06/12/18) = jumlah hujan 3-jaman jam itu + 3 jam sebelumnya; 24 jam (hanya 00) = jumlah 8 slot 3-jaman (03..21 kemarin + 00) - dihitung HANYA bila semua komponen tercatat (tak menebak), cadangan sandi.
+               Label tekanan jadi 'QFF (mb)'/'QFE (mb)' (satuan inch dihapus, nilai mb). (3) KOTAK TANGGAL (semua input date, base.html): klik bagian kosong (kanan angka, kiri ikon kalender) membuka kalender; klik pada angka tetap untuk mengetik.
+               (4) LAPORAN: penanda 'Memuat laporan...' (chip + spinner, pratinjau meredup) selama gambar/ME 48 dimuat; saat rentang tanggal diubah (atau preset) yang tampil pertama = TANGGAL MULAI (bukan akhir).
+               TES: tests/test_rev52.py (15) + tes lama (rev49 20, rev48 14, tren 26, app 112, laporan 41, form 21, form_salin 7; test_laporan & test_rev48 diperbarui untuk ZIP 3 PDF/tombol ME 48). Diuji di Chromium (loading, klik kalender, unduh PDF 12 hlm/3 hari, ZIP).
+               Berikutnya: build_exe.bat ulang; jalankan bot rev 45+ agar aws_data terisi; uji manual di Chrome/HP asli; bandingkan ME 48 dengan preview BMKG Satu.
+
+  [2026-12-05] Rev 53 - LABEL SATUAN QFF/QFE DI ME 48. Pada core/me48.py, judul kolom QFF (mb) dan QFE (mb) diganti menjadi QFF (inch) dan QFE (inch) sesuai permintaan pengguna. Hanya label tampilan yang berubah; pengolahan dan nilai QFF/QFE tidak diubah. Label kolom koreksi QFF/QFE juga tidak diubah.
 
 ################################################################################
 #  AKHIR FILE - SYNOP-UPGRADE-HANDOFF  (revisi tertera di bagian 1)            #
