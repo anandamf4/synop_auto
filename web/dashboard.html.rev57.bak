@@ -3,6 +3,8 @@
 {% block kepala %}
 <style>
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* [rev 56] HP: kartu tren = judul 1 baris, lalu [jam | ME 48 | Buka form] sebaris rata */
+@media (max-width:640px){.bar.tren-bar{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px}.tren-bar h2{grid-column:1/-1;font-size:15px}.tren-bar .sp{display:none}.tren-bar .aksi-tren{display:contents}.tren-bar select,.tren-bar .tombol{min-height:40px;min-width:0;white-space:nowrap}.tren-bar .dk{display:none}}
 .tgl{display:flex;align-items:center;gap:6px}
 .tgl button{width:40px;padding:0}
 .tgl input{width:158px}
@@ -128,9 +130,9 @@
 </section>
 
 <section class="kartu" aria-label="Tren cuaca jam sebelumnya">
-  <div class="bar"><h2 style="margin:0;display:flex;gap:8px;align-items:center"><svg class="i"><use href="#i-trend"/></svg>Tren cuaca sebelum jam (UTC)</h2>
+  <div class="bar tren-bar"><h2 style="margin:0;display:flex;gap:8px;align-items:center"><svg class="i"><use href="#i-trend"/></svg>Tren cuaca sebelum jam (UTC)</h2>
    <select id="tren-jam" aria-label="Jam yang akan diisi (UTC)"></select><span class="sp"></span>
-   <a class="tombol kecil" id="tren-buka" href="#"><svg class="i"><use href="#i-edit"/></svg>Buka form</a></div>
+   <span class="aksi-tren"><a class="tombol kecil" id="tren-me48" href="#"><svg class="i"><use href="#i-list"/></svg><span class="dk">Pratinjau </span>ME 48</a><a class="tombol kecil" id="tren-buka" href="#"><svg class="i"><use href="#i-edit"/></svg>Buka form</a></span></div>
   <div id="tren" style="margin-top:14px"></div>
 </section>
 <div class="chips" id="chips" role="group" aria-label="Filter daftar jam"></div>
@@ -244,7 +246,7 @@ function render(j){
 }
 /* [rev 47] tren 6 jam sebelum jam terpilih; bawaan = jam "sekarang" (atau jam kosong pertama) */
 let TREN_TGL=null;
-async function muatTrenDash(){const jam=$("#tren-jam").value;$("#tren-buka").href=`/form/${tanggal}/${jam}`;
+async function muatTrenDash(){const jam=$("#tren-jam").value;$("#tren-buka").href=`/form/${tanggal}/${jam}`;$("#tren-me48").href=`/laporan/me48/${tanggal}#j${jam.slice(0,2)}`;
  try{const r=await fetch(`/api/tren/${tanggal}/${jam}`);if(!r.ok)throw 0;renderTren($("#tren"),await r.json(),"datar")}catch(x){$("#tren").textContent="Tren tidak dapat dimuat."}}
 function segarkanTren(j){const s=$("#tren-jam"),B=j.baris;if(!s.options.length){s.innerHTML=B.map(b=>`<option>${b.jam}</option>`).join("");s.onchange=muatTrenDash}
  if(TREN_TGL!==j.tanggal){TREN_TGL=j.tanggal;s.value=(B.find(b=>b.sekarang)||B.find(b=>b.level==="kosong")||B[0]).jam;muatTrenDash()}}

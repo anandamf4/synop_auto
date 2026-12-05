@@ -3,6 +3,10 @@
 {% block kepala %}
 <style>
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* [rev 56] HP: kartu tren = judul 1 baris, lalu [jam | ME 48 | Buka form] sebaris rata */
+@media (max-width:640px){.bar.tren-bar{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1.2fr);gap:8px}.tren-bar h2{grid-column:1/-1;font-size:15px}.tren-bar .sp{display:none}.tren-bar .aksi-tren{display:contents}
+ .tren-bar select,.tren-bar .tombol{min-height:40px;min-width:0;width:100%;white-space:nowrap;font-size:14px;font-weight:500;padding:4px 9px;gap:5px}.tren-bar .dk{display:none}}
+@media (max-width:340px){.tren-bar .tombol svg{display:none}}
 .tgl{display:flex;align-items:center;gap:6px}
 .tgl button{width:40px;padding:0}
 .tgl input{width:158px}
@@ -128,9 +132,9 @@
 </section>
 
 <section class="kartu" aria-label="Tren cuaca jam sebelumnya">
-  <div class="bar"><h2 style="margin:0;display:flex;gap:8px;align-items:center"><svg class="i"><use href="#i-trend"/></svg>Tren cuaca sebelum jam (UTC)</h2>
+  <div class="bar tren-bar"><h2 style="margin:0;display:flex;gap:8px;align-items:center"><svg class="i"><use href="#i-trend"/></svg>Tren cuaca sebelum jam (UTC)</h2>
    <select id="tren-jam" aria-label="Jam yang akan diisi (UTC)"></select><span class="sp"></span>
-   <span class="aksi-tren"><a class="tombol kecil" id="tren-me48" href="#"><svg class="i"><use href="#i-list"/></svg>Pratinjau ME 48</a><a class="tombol kecil" id="tren-buka" href="#"><svg class="i"><use href="#i-edit"/></svg>Buka form</a></span></div>
+   <span class="aksi-tren"><a class="tombol kecil" id="tren-me48" href="#"><svg class="i"><use href="#i-list"/></svg><span class="dk">Pratinjau </span>ME 48</a><a class="tombol kecil" id="tren-buka" href="#"><svg class="i"><use href="#i-edit"/></svg>Buka form</a></span></div>
   <div id="tren" style="margin-top:14px"></div>
 </section>
 <div class="chips" id="chips" role="group" aria-label="Filter daftar jam"></div>

@@ -54,7 +54,7 @@ TUJUAN FILE INI
 ================================================================================
 1. STATUS SAAT INI (PERBARUI SETIAP SESI)
 ================================================================================
-  Revisi catatan      : 55
+  Revisi catatan      : 57
   Terakhir diperbarui : 2026-12-05
   Perubahan terakhir  : Rev 53 - judul kolom QFF/QFE ME 48 menjadi inch;
                         data dan logika tidak diubah.
@@ -2448,6 +2448,19 @@ FASE 4 - DASHBOARD, DISTRIBUSI, STABILISASI
                Kini tambahan 12 -> 4 sehingga jarak saat scroll = 16px. Bawah kolom kanan tetap sejajar bar Simpan (batas bawah 100vh-12 tidak berubah).
                (2) base.html: .tr-wrap.tegak .tr-top{justify-content:flex-start; gap 6px; teks 13px; badge 11.5px} -> badge 'Jendela W1/W2' rapat di kanan teks '6 jam sebelum 09:00 UTC' (sebelumnya terdorong ke ujung/baris bawah di kartu form 360px). Dashboard (datar) tetap di ujung kanan.
                TES: tests/test_rev55.py.
+
+  [2026-12-05] Rev 56 - MOBILE: MENU NAVIGASI KEMBALI, TREN DASHBOARD DIRAPIKAN. (Hanya web/; Python TIDAK diubah; desktop >640px tidak berubah.)
+               (1) base.html: aturan lama @media(max-width:640px){.nav{display:none}} membuat Laporan & Riwayat TIDAK bisa dijangkau di HP. Kini .nav = baris ke-2 header berisi 3 tab sama lebar (grid 3 kolom, pil, tab aktif disorot);
+               baris 1 = logo + 'SYNOP Otomatis' (menyusut/elipsis bila sempit) + jam UTC + tombol tema 36px (spacer .sp dimatikan di HP; sebelumnya tombol tema turun ke baris sendiri). Jam di HP tanpa tanggal (tikJam membungkus tanggal dalam span.tgl yang disembunyikan di HP) agar muat satu baris; logo 32px, judul 14px.
+               Tinggi header tetap ~2 baris (form & ME 48 mengukur tinggi header lewat JS, jadi sticky tetap benar).
+               (2) dashboard.html: kartu Tren di HP: judul penuh 1 baris, baris kedua = grid [pilih jam | ME 48 | Buka form] (kata 'Pratinjau' disembunyikan di HP lewat span.dk) tinggi sama 40px; sebelumnya select & tombol berantakan/rata kanan.
+               TES: tests/test_rev56.py. Berikutnya: cek di HP asli (Chrome Android + tema gelap).
+
+  [2026-12-05] Rev 57 - FIX JAM UTC DESKTOP PECAH 3 BARIS (bug rev 56) + PROPORSI DROPDOWN JAM TREN DI HP. (Hanya web/ + 1 tes; Python TIDAK diubah.)
+               (1) AKAR MASALAH: rev 56 membungkus tanggal jam header dalam <span class="tgl">; dashboard.html sudah punya aturan global .tgl{display:flex;gap:6px} (pemilih tanggal) -> span jadi flex-item, jam UTC patah jadi 3 baris di desktop.
+               Perbaikan: kelas diganti .jt (unik; .jam .jt{display:none} hanya di HP). PELAJARAN: nama kelas baru harus dicek dulu lawan SEMUA web/*.html (grep) karena CSS halaman bersifat global.
+               (2) HP, kartu Tren dashboard: grid kolom 0.9fr:1fr:1.2fr (sebelumnya auto:1fr:1fr -> dropdown sempit), font select = tombol = 14px, padding & gap dirapatkan; <=340px ikon tombol disembunyikan agar muat.
+               tests/test_rev56.py disesuaikan (.jt, kolom grid baru). TES: tests/test_rev57.py.
 
 ################################################################################
 #  AKHIR FILE - SYNOP-UPGRADE-HANDOFF  (revisi tertera di bagian 1)            #
