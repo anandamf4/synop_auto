@@ -37,11 +37,11 @@
 @media (min-width:1021px){.kiri>.aksi-bawah{margin-bottom:0}}   /* [rev 54] bar Simpan di kolom kiri (tidak menutupi kartu tren); bawahnya = bawah .dua = bawah kolom kanan */   /* rev48: bilah Simpan hanya selebar kolom form (360px sisi kanan + jarak 16px), tidak menutupi kartu tren */
 .jam-nav{gap:6px;padding:0 12px;font-variant-numeric:tabular-nums;font-family:var(--mono);font-weight:600}
 .jam-nav svg{flex:none}
-@media (max-width:1020px){.dua{display:flex;flex-direction:column;gap:0}.samping{display:contents}.samping>.kartu{margin:0 0 16px}#tren-box{order:-1}.kiri{display:contents}.aksi-bawah{order:9}}   /* rev48: layar sempit = satu kolom, jarak antar kartu seragam 16px (margin kartu), tren di ATAS form */
+@media (max-width:1020px){.dua{display:flex;flex-direction:column;gap:0;align-items:stretch}.samping{display:contents}.samping>.kartu{margin:0 0 16px}#tren-box{order:-1}.kiri{display:contents}.aksi-bawah{order:9}}   /* rev48: layar sempit = satu kolom, jarak antar kartu seragam 16px (margin kartu), tren di ATAS form */
 #tren-box summary{cursor:pointer;font:600 16px var(--judul-f,inherit);color:var(--judul);display:flex;gap:8px;align-items:center;list-style:none}#tren-box summary::-webkit-details-marker{display:none}
 #tren{margin-top:14px}.tr-aksi{margin-top:12px}.tr-aksi a{width:100%;justify-content:center}
 @media (max-width:760px){.bag-penguapan .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.bag-penguapan .f label{min-height:0}}
-@media (max-width:640px){.kepala{position:static}.grid{grid-template-columns:1fr}}
+@media (max-width:640px){.kepala{position:static}.grid{grid-template-columns:1fr}.kepala label{flex:1 1 100%;min-width:0}.kepala label select{flex:1;min-width:0}}   /* [rev 58] dropdown Observer tidak melebarkan halaman di HP (toast fixed ikut tergeser) */
 </style>
 {% endblock %}
 {% block isi %}
@@ -61,6 +61,7 @@
   <button class="t" data-t="berawan" type="button"><svg class="i"><use href="#i-cloud"/></svg>Berawan</button>
   <button class="t" data-t="asap" type="button"><svg class="i"><use href="#i-smoke"/></svg>Asap</button>
   <button class="t" data-t="hujan" type="button"><svg class="i"><use href="#i-zap"/></svg>Hujan ringan</button>
+  <button class="t" data-t="petir" type="button"><svg class="i"><use href="#i-zap"/></svg>Hujan Petir</button>
 </div>
 <div class="dua">
  <div class="kiri">
@@ -77,7 +78,11 @@
 <script>/* rev41: letak sticky mengikuti tinggi nyata header & bilah judul (bilah bisa 2 baris), jadi kartu Pemeriksaan tidak tertimpa */
 (()=>{const a=document.querySelector('.atas'),k=document.querySelector('.kepala'),r=document.documentElement.style;if(!k)return;
  function u(){const h=a?a.offsetHeight:0,s=getComputedStyle(k).position=='sticky'?k.offsetHeight+12:0;r.setProperty('--top-kepala',h+'px');r.setProperty('--top-samping',(h+s+4)+'px')}
- u();addEventListener('resize',u);if(window.ResizeObserver){const o=new ResizeObserver(u);o.observe(k);if(a)o.observe(a)}})();
+ /* [rev 58] toast naik di atas bar Simpan (layar <=1020px, bar sticky di dasar) */
+ const bw=document.querySelector('.aksi-bawah'),tw=document.getElementById('toasts');
+ function T(){if(!bw)return;const y=bw.getBoundingClientRect().top;r.setProperty('--toast-bawah',(innerWidth<=1020&&y<innerHeight?Math.max(16,Math.round(innerHeight-y)+10):16)+'px')}
+ u();T();addEventListener('resize',()=>{u();T()});addEventListener('scroll',T,{passive:true});if(tw)new MutationObserver(T).observe(tw,{childList:true});
+ if(window.ResizeObserver){const o=new ResizeObserver(()=>{u();T()});o.observe(k);if(a)o.observe(a);if(bw)o.observe(bw)}})();
 </script>
 <script>
 const NEXT_URL="/form/{{ nxt[0] }}/{{ nxt[1] }}";
@@ -159,10 +164,16 @@ const rendah=(cl,jn,ok,h)=>({cloud_low_type_cl:kode("cloud_low_type_cl",cl),awan
 const menengah=(cm,jn,ok,h)=>({cloud_med_type_cm:kode("cloud_med_type_cm",cm),awan_menengah_jenis_1:kode("awan_menengah_jenis_1",jn),cloud_med_cover_oktas:kode("cloud_med_cover_oktas",ok),awan_menengah_jumlah_1:kode("awan_menengah_jumlah_1",ok),cloud_med_base_1:h,cloud_arah_menengah_1:stnr("cloud_arah_menengah_1")});
 const tinggi=(ch,jn,ok,h)=>({cloud_high_type_ch:kode("cloud_high_type_ch",ch),awan_tinggi_jenis:kode("awan_tinggi_jenis",jn),cloud_high_cover_oktas:kode("cloud_high_cover_oktas",ok),awan_tinggi_jumlah:kode("awan_tinggi_jumlah",ok),cloud_high_base_1:h,cloud_arah_tinggi:stnr("cloud_arah_tinggi")});
 const cuaca=(vis,ww,w,n,tanah)=>({visibility:vis,ww:kode("ww",ww),w1:kode("w1",w),w2:kode("w2",w),cloud_cover_oktas_m:kode("cloud_cover_oktas_m",n),land_cond:kode("land_cond",tanah)});
+/* [rev 59] awan rendah lengkap: puncak, sudut elevasi, arah sebenarnya, lapisan 2 & 3 */
+const lap1=(cl,ncl,jn,ok,b,p,e)=>({cloud_low_type_cl:kode("cloud_low_type_cl",cl),cloud_low_cover_oktas:kode("cloud_low_cover_oktas",ncl),awan_rendah_jenis:kode("awan_rendah_jenis",jn),awan_rendah_jumlah:kode("awan_rendah_jumlah",ok),cloud_low_base_1:b,cloud_low_peak_1:p,cloud_arah_awan_rendah:stnr("cloud_arah_awan_rendah"),cloud_elevation_1_angle_ec:kode("cloud_elevation_1_angle_ec",e),cloud_arah_sebenarnya_1:stnr("cloud_arah_sebenarnya_1")});
+const lap2=(jn,ok,b,p,e)=>({awan_rendah_2_jenis:kode("awan_rendah_2_jenis",jn),awan_rendah_2_jumlah:kode("awan_rendah_2_jumlah",ok),cloud_low_base_2:b,cloud_low_peak_2:p,cloud_arah_2:stnr("cloud_arah_2"),cloud_elevation_2_angle_ec:e?kode("cloud_elevation_2_angle_ec",e):"",cloud_arah_sebenarnya_2:stnr("cloud_arah_sebenarnya_2")});
+const lap3=(jn,ok,b)=>({awan_rendah_3_jenis:kode("awan_rendah_3_jenis",jn),awan_rendah_3_jumlah:kode("awan_rendah_3_jumlah",ok),cloud_low_base_3:b,cloud_arah_3:stnr("cloud_arah_3")});
+const cuacaW=(vis,ww,w1,w2,n,tanah)=>({visibility:vis,ww:kode("ww",ww),w1:kode("w1",w1),w2:kode("w2",w2),cloud_cover_oktas_m:kode("cloud_cover_oktas_m",n),land_cond:kode("land_cond",tanah)});
 const TEMPLATE={
  berawan:()=>({...cuaca(10,"02","2","7","0"),...rendah("5","6","3",450),...menengah("1","4","4",3000),...tinggi("1","0","1",9000)}),
  asap:()=>cuaca(1,"04","4","/","0"),
- hujan:()=>({...cuaca(5,"61","6","8","2"),...rendah("5","6","5",450),...menengah("1","4","8",3000),cloud_high_type_ch:kode("cloud_high_type_ch","/")})};
+ hujan:()=>({...cuaca(5,"61","6","8","2"),...lap1("2","5","8","2",450,2500,"1"),...lap2("6","3",450,"",""),...menengah("1","4","8",3000),cloud_high_type_ch:kode("cloud_high_type_ch","/")}),
+ petir:()=>({...cuacaW(2,"95","9","6","8","2"),...lap1("9","5","9","1",450,6000,"1"),...lap2("8","2",450,2500,"2"),...lap3("6","3",450),...menengah("1","4","8",3000),cloud_high_type_ch:kode("cloud_high_type_ch","/")})};
 $$(".t").forEach(b=>b.onclick=async()=>{const lama=ambil(),d={};KEEP.forEach(k=>{if(k in lama)d[k]=lama[k]});Object.assign(d,TEMPLATE[b.dataset.t]());DIRTY=true;await terapkanData(d)});
 /* rev 47: tren jam-jam sebelumnya (server: /api/tren) + petunjuk langsung dari tutupan awan yang sedang diisi */
 function petunjukLive(){const e=$("#tr-live");if(!e||!TREN)return;const p=TREN.baris[TREN.baris.length-1],f=$("#f_cloud_cover_oktas_m"),c=parseInt(f?f.value:""),a=parseInt(p&&p.ada?p.n:"");

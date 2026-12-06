@@ -199,7 +199,7 @@ def _nilai(h, tz, s, sandi, r, hujan_acc):
     kd = L.kode
     num = lambda v: "" if v is None else str(v)
     lr, lm, lt = L.lapisan(o, "rendah"), L.lapisan(o, "menengah"), L.lapisan(o, "tinggi")
-    semua = [(l["jenis"], l["dasar"], l["jumlah"]) for l in lr + lm + lt][:4]
+    semua = pilih_lapisan_awan(lr, lm, lt)   # [rev 60] bukan semua lapisan
     pilih = lambda a_, b_: a_ if a_ else b_
     d.update({"vv": L.fn(L.angka(o.get("visibility"))), "dd": pilih(L.fn(L.angka(a.get("dd"))), d["dd"]), "ff": pilih(L.fn(L.angka(a.get("ff"))), d["ff"]),
               "ww": "" if kd(o.get("ww")) is None else f"{kd(o.get('ww')):02d}", "w1": num(kd(o.get("w1"))), "w2": num(kd(o.get("w2"))),
@@ -214,6 +214,40 @@ def _nilai(h, tz, s, sandi, r, hujan_acc):
         j, t, n = semua[i] if i < len(semua) else ("", "", "")
         d.update({f"l{i + 1}j": j, f"l{i + 1}t": t, f"l{i + 1}o": n})
     return d, {"ww": _desc(o.get("ww")), "w1": _desc(o.get("w1")), "w2": _desc(o.get("w2"))}
+
+
+# [rev 60] kolom 'Lapisan Awan' ME 48: hanya lapisan yang memenuhi aturan pelaporan (lihat catatan Rev 60 di handoff)
+_KODE_AWAN = {"Ci": 0, "Cc": 1, "Cs": 2, "Ac": 3, "As": 4, "Ns": 5, "Sc": 6, "St": 7, "Cu": 8, "Cb": 9}
+_AMBANG = (1, 3, 5)   # oktas minimal lapisan ke-1, ke-2, ke-3 (Cb di luar hitungan)
+
+
+def _okta(l):
+    try:
+        return int(l["jumlah"])
+    except (TypeError, ValueError):
+        return 0
+
+
+def pilih_lapisan_awan(lr, lm, lt):
+    '''[(jenis, dasar, jumlah)] <= 4 baris: Cb dulu, lalu lapisan terpilih berurutan naik. lr/lm/lt = keluaran L.lapisan() rendah/menengah/tinggi.'''
+    lap = [dict(l, tk=t) for t, ls in enumerate((lr, lm, lt)) for l in ls]
+    lap = [l for l in lap if _okta(l) > 0]
+    cb = [l for l in lap if l["jenis"] == "Cb"][:1]
+    sisa = [l for l in lap if l["jenis"] != "Cb"]
+    rendah = [l for l in sisa if l["tk"] == 0]
+    if cb and len(rendah) == 2:   # CbCuSc: lapisan rendah ke-2 & ke-3 digabung (jumlah Cu+Sc)
+        sisa = [dict(rendah[0], jumlah=str(min(8, _okta(rendah[0]) + _okta(rendah[1]))))] + [l for l in sisa if l["tk"] != 0]
+    hasil, i = [], 0
+    for k, perlu in enumerate(_AMBANG):
+        kand = [l for l in sisa[i:] if _okta(l) >= perlu]
+        if not kand:
+            break
+        pilih = kand[0]
+        if k > 0:   # pesaing setingkat: oktas terbanyak, seri -> sandi tertinggi
+            pilih = max((l for l in kand if l["tk"] == pilih["tk"]), key=lambda l: (_okta(l), _KODE_AWAN.get(l["jenis"], -1)))
+        hasil.append(pilih)
+        i = next(n for n, l in enumerate(sisa) if l is pilih) + 1
+    return [(l["jenis"], l["dasar"], l["jumlah"]) for l in cb + hasil]
 
 
 def header():

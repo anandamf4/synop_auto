@@ -516,7 +516,10 @@ def create_app(cfg=None, db_path=None):
         return [a + dt.timedelta(days=i) for i in range((b - a).days + 1)], a, b
 
     def _pdf_jenis(jenis, hari):
-        sumber, land = LAP.Sumber(path_db), jenis == "alat"
+        sumber, land = LAP.Sumber(path_db), jenis in ("alat", "me48")
+        if jenis == "me48":   # [rev 52] 4 halaman per hari (6 jam per halaman, seperti formulir asli)
+            m = re.search(r"\((\d{5})\)", nama_stasiun or "")
+            return LAP.pdf([im for d in hari for im in ME48.halaman(sumber, path_db, d, V.tz, LAP.lebar_pdf(True), m.group(1) if m else "")], True)
         return LAP.pdf([_gambar(jenis, d, sumber, LAP.lebar_pdf(land)) for d in hari], land)
 
     @app.route("/laporan")
@@ -548,7 +551,7 @@ def create_app(cfg=None, db_path=None):
 
     @app.route("/laporan/unduh/<jenis>.pdf")
     def laporan_unduh(jenis):
-        if jenis not in ("cuaca", "alat"):
+        if jenis not in ("cuaca", "alat", "me48"):
             abort(404)
         hari, a, b = _rentang()
         r = Response(_pdf_jenis(jenis, hari), mimetype="application/pdf")
@@ -561,7 +564,7 @@ def create_app(cfg=None, db_path=None):
         hari, a, b = _rentang()
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
-            for jenis in ("cuaca", "alat"):
+            for jenis in ("cuaca", "alat", "me48"):
                 z.writestr(f"tabel_{jenis}_{a.isoformat()}_{b.isoformat()}.pdf", _pdf_jenis(jenis, hari))
         r = Response(buf.getvalue(), mimetype="application/zip")
         r.headers["Content-Disposition"] = f'attachment; filename="laporan_{a.isoformat()}_{b.isoformat()}.zip"'

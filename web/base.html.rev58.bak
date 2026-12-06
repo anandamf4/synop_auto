@@ -111,7 +111,7 @@ dialog::backdrop{background:rgba(5,14,26,.55);backdrop-filter:blur(3px)}
 @media (max-width:640px){.merek small{display:none}.atas .dalam{gap:8px;padding:8px 14px}main{padding:0 12px}
 /* [rev 56] HP: merek+jam+tema di baris 1, menu 3 tab di baris 2 */
 .atas .sp{display:none}.merek{gap:8px;flex:1 1 0;min-width:0}.merek>span:last-child{min-width:0}.merek .logo{width:32px;height:32px;border-radius:10px;flex:none}.merek b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.jam{font-size:12px;padding:5px 9px;flex:none}.jam i{margin-right:5px}.jam .tgl{display:none}.atas .ikon-btn{flex:none;width:36px;height:36px;min-height:36px;padding:0}
+.jam{font-size:12px;padding:5px 9px;flex:none}.jam i{margin-right:5px}.jam .jt{display:none}.atas .ikon-btn{flex:none;width:36px;height:36px;min-height:36px;padding:0}
 .nav{order:3;flex:0 0 100%;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:3px;border-radius:99px;background:rgba(255,255,255,.08)}
 .nav a{text-align:center;padding:7px 6px;font-size:13.5px}}
 /* [rev 48] panel tren cuaca (form: tabel tegak per jam; dashboard: tabel datar, jam = kolom) */
@@ -182,7 +182,7 @@ function pasangObserver(sel){if(!sel)return;if(!sel.value){const v=observerTersi
  sel.addEventListener("change",()=>simpanObserver(sel.value))}
 /* jam UTC berjalan (disinkronkan dengan server bila halaman mengisi window.OFFSET_MS) */
 window.OFFSET_MS=0;
-const tikJam=()=>{const e=$("#jam-server");if(e){const t=new Date(Date.now()+window.OFFSET_MS).toISOString();e.innerHTML='<i></i>UTC <span class="tgl">'+t.slice(0,10)+' </span>'+t.slice(11,19)}};
+const tikJam=()=>{const e=$("#jam-server");if(e){const t=new Date(Date.now()+window.OFFSET_MS).toISOString();e.innerHTML='<i></i>UTC <span class="jt">'+t.slice(0,10)+' </span>'+t.slice(11,19)}};
 setInterval(tikJam,1000);addEventListener("DOMContentLoaded",tikJam);
 addEventListener("DOMContentLoaded",()=>{
  $("#tema").onclick=()=>{const n=document.documentElement.dataset.tema==="dark"?"light":"dark";document.documentElement.dataset.tema=n;try{localStorage.setItem("tema",n)}catch(e){}};

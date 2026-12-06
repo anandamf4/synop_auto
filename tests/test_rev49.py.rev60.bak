@@ -76,6 +76,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     print("== tombol pratinjau ME 48 ==")
     hh = c.get(f"/laporan/me48/{T}").get_data(as_text=True)
     check("tombol kembali fleksibel (id=kembali, memakai halaman asal: Dashboard / Form jam / Laporan)", 'id="kembali"' in hh and "me48_asal" in hh and '"Dashboard"' in hh and '"Form "' in hh)
+    check("ME 48 penuh: bilah alat menempel (sticky) & jam target (#jHH) diletakkan di dasar layar, seluruh blok disorot", "position:sticky" in hh and "var(--atas-h" in hh and "tgt" in hh and "innerHeight" in hh and "tr.tgt td" in open(ROOT / "web" / "static" / "me48.css", encoding="utf-8").read())
     check("form: tombol di kotak tren menuju jam ini", f'/laporan/me48/{T}#j06' in c.get(f"/form/{T}/06:00").get_data(as_text=True))
     ds = c.get("/").get_data(as_text=True)
     check("dashboard: tombol di kotak tren", 'id="tren-me48"' in ds and "/laporan/me48/" in ds)

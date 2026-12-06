@@ -380,6 +380,13 @@ def create_app(cfg=None, db_path=None):
                           "macet": bool(s and s["status"] == "running" and macet(s.get("waktu_mulai"))),
                           "sudah_lewat": waktu <= sekarang, "sekarang": waktu <= sekarang < waktu + dt.timedelta(hours=1),
                           "jadwal": info_jadwal(tanggal, jam, peta)})
+        fokus = None   # [rev 59] jam yang AKAN diisi: jam berjalan, maju 1 jam selama sudah terkirim (hanya hari ini)
+        if tanggal == sekarang.strftime("%Y-%m-%d"):
+            fokus = sekarang.hour
+            while fokus < 23 and baris[fokus]["kirim"] == "sent":
+                fokus += 1
+        for h, x in enumerate(baris):
+            x["fokus"] = (h == fokus)
         ringkas = {"terkirim": sum(1 for x in baris if x["kirim"] == "sent"),
                    "gagal": sum(1 for x in baris if x["kirim"] == "failed"),
                    "dilewati": sum(1 for x in baris if x["kirim"] == "skipped"),

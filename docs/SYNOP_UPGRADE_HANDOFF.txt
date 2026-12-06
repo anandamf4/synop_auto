@@ -54,8 +54,8 @@ TUJUAN FILE INI
 ================================================================================
 1. STATUS SAAT INI (PERBARUI SETIAP SESI)
 ================================================================================
-  Revisi catatan      : 57
-  Terakhir diperbarui : 2026-12-05
+  Revisi catatan      : 60
+  Terakhir diperbarui : 2026-12-06
   Perubahan terakhir  : Rev 53 - judul kolom QFF/QFE ME 48 menjadi inch;
                         data dan logika tidak diubah.
   Tahap selesai       : A0, F0.1-F0.5, F1.1-F1.9 (lulus dry-run di web asli),
@@ -2461,6 +2461,33 @@ FASE 4 - DASHBOARD, DISTRIBUSI, STABILISASI
                Perbaikan: kelas diganti .jt (unik; .jam .jt{display:none} hanya di HP). PELAJARAN: nama kelas baru harus dicek dulu lawan SEMUA web/*.html (grep) karena CSS halaman bersifat global.
                (2) HP, kartu Tren dashboard: grid kolom 0.9fr:1fr:1.2fr (sebelumnya auto:1fr:1fr -> dropdown sempit), font select = tombol = 14px, padding & gap dirapatkan; <=340px ikon tombol disembunyikan agar muat.
                tests/test_rev56.py disesuaikan (.jt, kolom grid baru). TES: tests/test_rev57.py.
+
+  [2026-12-05] Rev 58 - TOAST TIDAK MENUTUPI BAR SIMPAN DI FORM (HP/TABLET). (Hanya web/ + 1 tes; Python TIDAK diubah.)
+               AKAR MASALAH: #toasts position:fixed bottom:16px, sedangkan bar Simpan sticky bottom:8-12px di layar <=1020px -> toast 'Tersimpan - bot akan mengirim...' menimpa tombol Simpan.
+               Perbaikan: base.html #toasts bottom:var(--toast-bawah,16px); form.html menghitung --toast-bawah = jarak dari dasar layar ke sisi ATAS bar + 10px (hanya bila lebar <=1020px dan bar terlihat),
+               diperbarui saat scroll, resize, perubahan ukuran bar (teks info simpan), dan saat toast muncul (MutationObserver). Halaman lain & desktop lebar: tetap 16px.
+               Sekalian: dropdown Observer di bilah judul form melebarkan halaman >layar di HP (379px pada layar 360px; sudah ada sejak sebelum rev 54) sehingga toast fixed tergeser keluar kanan -> .kepala label{flex:1 1 100%;min-width:0} + select{flex:1;min-width:0} di <=640px.
+               TES: tests/test_rev58.py. Berikutnya: coba di HP asli (simpan jam -> notifikasi harus di atas bar).
+
+  [2026-12-06] Rev 59 - LEBAR BOX FORM HP, JAM AKTIF DASHBOARD MAJU SETELAH TERKIRIM, TEMPLATE HUJAN RINGAN BARU + HUJAN PETIR. (app.py + web/.)
+               (1) form.html (HP <=1020px): .dua tetap membawa align-items:start dari grid desktop -> anak flex kolom menyusut selebar isinya, jadi kartu Pemeriksaan & bar Simpan lebih sempit dari kartu form. Kini align-items:stretch.
+               (2) app.py /api/status: tiap baris punya 'fokus' (bool). Hanya untuk tanggal HARI INI (UTC): fokus = jam berjalan; selama slot itu berstatus 'sent' maju +1 jam (maks 23). 'sekarang' tetap = jam berjalan sebenarnya.
+               dashboard.html: penanda lini masa (skrg), sorotan baris & lencana memakai 'fokus' (lencana: 'sekarang' bila jam berjalan, 'berikutnya' bila sudah maju). Tren cuaca (dropdown jam, Buka form, Pratinjau ME 48) mengikuti 'fokus'
+               secara otomatis setiap status berubah, KECUALI pengguna sudah memilih jam sendiri di dropdown (TREN_MANUAL) atau berganti tanggal (di-reset). Contoh: jam 10 terkirim -> penanda & tren pindah ke 11 (tren menampilkan 05..10).
+               (3) form.html TEMPLATE: helper baru lap1/lap2/lap3/cuacaW (puncak, sudut elevasi, arah sebenarnya, lapisan 2 & 3). 'Hujan ringan': awan rendah = CL 2, NCL 5 okta, Cu 2 okta, dasar 450/puncak 2500, elevasi 1; lapisan 2 Sc 3 okta dasar 450;
+               awan menengah & CH tetap. 'Hujan Petir' (baru, tombol data-t=petir): vis 2, ww 95, W1 9, W2 6, N 8; CL 9, NCL 5, Cb 1 okta 450/6000 elev 1; lapisan 2 Cu 2 okta 450/2500 elev 2; lapisan 3 Sc 3 okta 450;
+               CM 1, NCM 8, As 8 okta 3000; CH '/'; tanah 2 (basah). Semua arah gerak/arah sebenarnya = 0 (stationary).
+               TES: tests/test_rev59.py. Berikutnya: isi Hujan Petir di jam sungguhan & cek hasil validasi (peringatan CH '/' = wajar).
+
+  [2026-12-06] Rev 60 - ME 48: KOLOM 'LAPISAN AWAN' SESUAI ATURAN PELAPORAN (BUKAN SEMUA LAPISAN). (core/me48.py; hanya tampilan/PDF ME 48.)
+               SEBELUMNYA: 4 lapisan pertama dari rendah+menengah+tinggi ditulis semua (l[:4]). SEKARANG fungsi pilih_lapisan_awan(lr, lm, lt) (me48.py):
+               1) Cb (jenis 'Cb', lapisan mana pun) selalu di baris TERATAS, berdiri sendiri (tak ikut hitungan 1-3-5), jumlah = oktas Cb sendiri.
+               2) Sisanya diurut dari dasar terendah (rendah -> menengah -> tinggi) lalu dipindai: lapisan ke-1 minimal 1 okta, ke-2 minimal 3 okta, ke-3 minimal 5 okta; lapisan di bawah ambang dilewati.
+               3) Ada Cb + tepat 2 lapisan rendah lain (CbCuSc): keduanya digabung jadi SATU baris atas nama lapisan rendah ke-2 (Cu), jumlah = Cu+Sc (maks 8).
+               4) Mulai slot ke-2: bila beberapa lapisan SETINGKAT (2 menengah / 2 rendah) sama-sama memenuhi ambang, yang ditulis hanya yang oktanya terbanyak; seri -> kode sandi lebih tinggi (Ns>As>Ac; Cu>St>Sc). Slot ke-1 tetap lapisan terendah.
+               5) Maksimal 4 baris (Cb + 3). Lapisan tanpa jumlah okta dianggap 0 (tidak ditulis).
+               ASUMSI YANG PERLU DIKONFIRMASI PENGGUNA: (a) aturan 3 berlaku APA PUN oktas Sc-nya (sesuai contoh 'CbCuSc'); (b) lapisan di bawah ambang DIBUANG (tidak digabung ke lapisan di bawahnya) kecuali kasus 3; (c) tanpa Cb, baris diisi dari atas (tidak menyisakan baris atas kosong).
+               TES: tests/test_rev60.py (12 kasus); tests/test_rev49.py disesuaikan (kasus jam 06: kini Cb, Cu 4, As 4 - bukan 4 lapisan pertama). Berikutnya: cocokkan dengan beberapa ME 48 asli.
 
 ################################################################################
 #  AKHIR FILE - SYNOP-UPGRADE-HANDOFF  (revisi tertera di bagian 1)            #

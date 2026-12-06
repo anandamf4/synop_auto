@@ -4,7 +4,9 @@
 <style>
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 /* [rev 56] HP: kartu tren = judul 1 baris, lalu [jam | ME 48 | Buka form] sebaris rata */
-@media (max-width:640px){.bar.tren-bar{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px}.tren-bar h2{grid-column:1/-1;font-size:15px}.tren-bar .sp{display:none}.tren-bar .aksi-tren{display:contents}.tren-bar select,.tren-bar .tombol{min-height:40px;min-width:0;white-space:nowrap}.tren-bar .dk{display:none}}
+@media (max-width:640px){.bar.tren-bar{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1.2fr);gap:8px}.tren-bar h2{grid-column:1/-1;font-size:15px}.tren-bar .sp{display:none}.tren-bar .aksi-tren{display:contents}
+ .tren-bar select,.tren-bar .tombol{min-height:40px;min-width:0;width:100%;white-space:nowrap;font-size:14px;font-weight:500;padding:4px 9px;gap:5px}.tren-bar .dk{display:none}}
+@media (max-width:340px){.tren-bar .tombol svg{display:none}}
 .tgl{display:flex;align-items:center;gap:6px}
 .tgl button{width:40px;padding:0}
 .tgl input{width:158px}

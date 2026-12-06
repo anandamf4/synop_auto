@@ -227,13 +227,13 @@ function render(j){
   <span class="l">${ico(ic)}${a}</span><b>${v}</b>${p!==undefined?`<div class="prog"><i style="width:${p}%"></i></div>`:""}</button>`).join("");
  $$("#ringkas .stat").forEach(e=>e.onclick=()=>{FILTER=(FILTER===e.dataset.f)?"semua":e.dataset.f;render(DATA)});
  $("#lini").innerHTML=B.map(b=>{const k=kelas(b);const tip=`${b.jam} UTC — ${NAMA_K[k]}${b.oleh?" · "+b.oleh:""}`;
-  return `<a class="sel k-${k}${b.sekarang?' skrg':''}" href="/form/${j.tanggal}/${b.jam}" title="${esc(tip)}" aria-label="${esc(tip)}"><span>${b.jam.slice(0,2)}</span>${ico(IKON_K[k],k==="running"?"putar":"")}</a>`}).join("");
+  return `<a class="sel k-${k}${b.fokus?' skrg':''}" href="/form/${j.tanggal}/${b.jam}" title="${esc(tip)}" aria-label="${esc(tip)}"><span>${b.jam.slice(0,2)}</span>${ico(IKON_K[k],k==="running"?"putar":"")}</a>`}).join("");
  $("#chips").innerHTML=FILTERS.map(([id,nama,fn])=>`<button type="button" class="chip" data-f="${id}" aria-pressed="${FILTER===id}">${nama}<em>${B.filter(fn).length}</em></button>`).join("");
  $$("#chips .chip").forEach(e=>e.onclick=()=>{FILTER=e.dataset.f;render(DATA)});
  const fn=FILTERS.find(f=>f[0]===FILTER)[2];const tampil=B.filter(fn);
  $("#tbl tbody").innerHTML=tampil.length?tampil.map(b=>{const tahan=["running","failed","skipped"].includes(b.kirim);
-  return `<tr class="${b.sekarang?'skrg':''}">
-  <td><span class="jamc">${b.jam}</span>${b.sekarang?` <span class="badge b-running">sekarang</span>`:''}</td>
+  return `<tr class="${b.fokus?'skrg':''}">
+  <td><span class="jamc">${b.jam}</span>${b.fokus?` <span class="badge b-running">${b.sekarang?"sekarang":"berikutnya"}</span>`:''}</td>
   <td><span class="badge b-${b.level}">${ico(LV[b.level][1])}${LV[b.level][0]}</span>${b.oleh?`<div class="cat">${esc(b.oleh)}</div>`:''}</td>
   <td>${b.kirim?badgeKirim(b.kirim,b.macet):'<small>—</small>'}${b.kirim==="running"&&b.macet?`<div class="cat w">Tidak ada kemajuan &gt; 15 menit — kemungkinan proses bot terhenti.</div>`:''}${b.kirim!=="sent"&&b.jadwal?barisJadwal(b,j):""}</td>
   <td>${b.sandi?`<div class="sandi" data-sandi>${esc(b.sandi)}<button type="button" class="salin-sandi" aria-label="Salin sandi" title="Salin sandi">${ico("copy")}</button></div>`:''}${b.pesan&&b.kirim!=='sent'?`<div class="cat ${b.kirim==='failed'?'e':''}">${esc(b.pesan)}</div>`:''}${b.diubah_otomatis?`<div class="cat w">${ico("alert")} ${esc(b.diubah_otomatis)}</div>`:''}</td>
@@ -247,11 +247,13 @@ function render(j){
  segarkanTren(j);
 }
 /* [rev 47] tren 6 jam sebelum jam terpilih; bawaan = jam "sekarang" (atau jam kosong pertama) */
-let TREN_TGL=null;
+let TREN_TGL=null,TREN_MANUAL=false;
 async function muatTrenDash(){const jam=$("#tren-jam").value;$("#tren-buka").href=`/form/${tanggal}/${jam}`;$("#tren-me48").href=`/laporan/me48/${tanggal}#j${jam.slice(0,2)}`;
  try{const r=await fetch(`/api/tren/${tanggal}/${jam}`);if(!r.ok)throw 0;renderTren($("#tren"),await r.json(),"datar")}catch(x){$("#tren").textContent="Tren tidak dapat dimuat."}}
-function segarkanTren(j){const s=$("#tren-jam"),B=j.baris;if(!s.options.length){s.innerHTML=B.map(b=>`<option>${b.jam}</option>`).join("");s.onchange=muatTrenDash}
- if(TREN_TGL!==j.tanggal){TREN_TGL=j.tanggal;s.value=(B.find(b=>b.sekarang)||B.find(b=>b.level==="kosong")||B[0]).jam;muatTrenDash()}}
+function segarkanTren(j){const s=$("#tren-jam"),B=j.baris;if(!s.options.length){s.innerHTML=B.map(b=>`<option>${b.jam}</option>`).join("");s.onchange=()=>{TREN_MANUAL=true;muatTrenDash()}}
+ const f=(B.find(b=>b.fokus)||B.find(b=>b.level==="kosong")||B[0]).jam;   /* [rev 59] jam yang AKAN diisi (maju 1 jam setelah terkirim); pilihan manual pengguna tidak ditimpa */
+ if(TREN_TGL!==j.tanggal){TREN_TGL=j.tanggal;TREN_MANUAL=false;s.value=f;muatTrenDash()}
+ else if(!TREN_MANUAL&&s.value!==f){s.value=f;muatTrenDash()}}
 async function muat(paksa){
  const r=await fetch("/api/status?tanggal="+tanggal);if(r.status===401){location.href="/login";return}if(!r.ok)return;
  const t=await r.text();

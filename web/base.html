@@ -98,7 +98,7 @@ small,.redup{color:var(--redup)}
 .putar{animation:putar 1s linear infinite}@keyframes putar{to{transform:rotate(360deg)}}
 
 /* toast */
-#toasts{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:10px;max-width:min(420px,calc(100vw - 32px))}
+#toasts{position:fixed;right:16px;bottom:var(--toast-bawah,16px);z-index:60;display:flex;flex-direction:column;gap:10px;max-width:min(420px,calc(100vw - 32px))}
 .toast{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--kartu);border:1px solid var(--garis);box-shadow:0 8px 28px rgba(0,0,0,.22);animation:masuk .22s ease-out;border-left:5px solid var(--abu)}
 .toast.ok{border-left-color:var(--hijau)}.toast.err{border-left-color:var(--merah)}.toast.info{border-left-color:var(--biru)}
 .toast.ok>svg{color:var(--hijau)}.toast.err>svg{color:var(--merah)}.toast.info>svg{color:var(--biru)}

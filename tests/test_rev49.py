@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     check("sel bergabung seperti formulir (jam rowspan=4, N rowspan=4, Perubahan Tekanan colspan=3)", 'rowspan="4"' in h and 'colspan="3">Perubahan Tekanan Udara' in h)
     blok6 = h[h.index('id="j06"'):h.index('id="j07"')]
     check("jam 06: CbCuSc, 420/450, 6000/2500, Stnr/45/30, 5 (okta rendah), 6/AcAs, 3/CcCi", all(x in blok6 for x in (">CbCuSc<", ">420/450<", ">6000/2500<", ">Stnr/45/30<", ">6/AcAs<", ">3/CcCi<")))
-    check("lapisan awan (kelompok 7) memuat 4 lapisan pertama: Cb, Cu, Sc, Ac", all(f">{x}<" in blok6 for x in ("Cb", "Cu", "Sc", "Ac")))
+    check("lapisan awan (kelompok 7) sesuai aturan rev 60: Cb, Cu (gabungan Cu+Sc), As (seri Ac/As -> sandi tertinggi); Sc & Ac tidak ditulis terpisah", all(f">{x}<" in blok6 for x in ("Cb", "Cu", "As")) and not any(f">{x}<" in blok6 for x in ("Sc", "Ac")))
     check("warna per kelompok (g2..g10) ada di header", all(f'class="g{i}"' in h for i in range(2, 11)))
     fr = c.get(f"/laporan/me48/{T}?frag=1").get_data(as_text=True)
     check("?frag=1 hanya tabel (tanpa <html>)", "<html" not in fr and 'class="me"' in fr)
